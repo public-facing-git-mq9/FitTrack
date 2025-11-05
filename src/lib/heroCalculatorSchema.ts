@@ -1,12 +1,6 @@
 import { z } from "zod";
 
 export const heroCalculatorSchema = z.object({
-  exerciseName: z
-    .string()
-    .trim()
-    .min(1, "Exercise name is required")
-    .max(100, "Exercise name must be less than 100 characters")
-    .regex(/^[a-zA-Z0-9\s-]+$/, "Exercise name can only contain letters, numbers, spaces, and hyphens"),
   weight: z
     .string()
     .refine((val) => !isNaN(parseFloat(val)), "Weight must be a valid number")

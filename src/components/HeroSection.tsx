@@ -23,7 +23,6 @@ export const HeroSection = () => {
   const form = useForm<HeroCalculatorFormData>({
     resolver: zodResolver(heroCalculatorSchema),
     defaultValues: {
-      exerciseName: "",
       weight: "",
       reps: "",
     },
@@ -52,7 +51,6 @@ export const HeroSection = () => {
 
     // Track submission
     await trackInteraction("hero_calculator_submit", JSON.stringify({
-      exercise: data.exerciseName,
       weight: data.weight,
       reps: data.reps,
     }));
@@ -96,24 +94,6 @@ export const HeroSection = () => {
             <CardContent>
               <Form {...form}>
                 <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-                  <FormField
-                    control={form.control}
-                    name="exerciseName"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Exercise Name</FormLabel>
-                        <FormControl>
-                          <Input
-                            {...field}
-                            placeholder="e.g., Bench Press"
-                            onBlur={() => trackInteraction("exerciseName", field.value)}
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-
                   <div className="grid grid-cols-2 gap-4">
                     <FormField
                       control={form.control}
