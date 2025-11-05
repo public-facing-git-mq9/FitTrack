@@ -1,0 +1,103 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Definition of the design system. All colors, gradients, fonts, etc should be defined here. 
+All colors MUST be HSL.
+*/
+
+@layer base {
+  :root {
+    --background: 0 0% 5%;
+    --foreground: 25 100% 95%;
+
+    --card: 0 0% 8%;
+    --card-foreground: 25 100% 95%;
+
+    --popover: 0 0% 8%;
+    --popover-foreground: 25 100% 95%;
+
+    --primary: 25 100% 50%;
+    --primary-foreground: 0 0% 5%;
+
+    --secondary: 20 80% 25%;
+    --secondary-foreground: 25 100% 95%;
+
+    --muted: 0 0% 20%;
+    --muted-foreground: 25 30% 70%;
+
+    --accent: 25 100% 60%;
+    --accent-foreground: 0 0% 5%;
+
+    --pastel-red: 0 70% 85%;
+    --modal-bg: 0 0% 100%;
+    --modal-header: 0 0% 0%;
+    --modal-subheader: 25 100% 50%;
+
+    --destructive: 0 84.2% 60.2%;
+    --destructive-foreground: 210 40% 98%;
+
+    --border: 20 30% 20%;
+    --input: 20 30% 20%;
+    --ring: 25 100% 50%;
+
+    --radius: 0.75rem;
+
+    --gradient-dark: linear-gradient(135deg, hsl(0 0% 5%), hsl(0 0% 10%));
+    --gradient-hero: linear-gradient(180deg, hsl(0 0% 5%), hsl(0 0% 8%));
+    --shadow-glow: 0 0 60px hsl(25 100% 50% / 0.2);
+    
+    /* Barebones backgrounds */
+    --bg-pattern-dots: radial-gradient(circle, hsl(var(--primary) / 0.05) 1px, transparent 1px);
+    --bg-pattern-lines: repeating-linear-gradient(0deg, hsl(var(--primary) / 0.03) 0px, transparent 1px, transparent 20px, hsl(var(--primary) / 0.03) 21px);
+  }
+  
+  @keyframes shine {
+    0% {
+      left: -150%;
+    }
+    50% {
+      left: 150%;
+    }
+    100% {
+      left: -150%;
+    }
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', sans-serif;
+  }
+
+  .scroll-snap-container {
+    scroll-snap-type: y mandatory;
+    scroll-behavior: smooth;
+    overflow-y: scroll;
+    height: 100vh;
+  }
+
+  .scroll-snap-section {
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+    min-height: 100vh;
+    background: var(--bg-pattern-dots);
+    background-size: 20px 20px;
+    position: relative;
+  }
+
+  .scroll-snap-section::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--bg-pattern-lines);
+    background-size: 100% 20px;
+    pointer-events: none;
+    opacity: 0.5;
+  }
+}
