@@ -7,7 +7,9 @@ export const InfoSection = () => {
   return (
     <section className="scroll-snap-section flex items-center justify-center relative overflow-hidden bg-gradient-to-b from-background to-muted/20">
       <div className="relative z-10 max-w-6xl mx-auto px-6 py-20">
-        <h2 className="text-4xl md:text-5xl font-bold mb-6 text-center text-primary font-mono">Workout Optimization</h2>
+        <h2 className="text-4xl md:text-5xl font-bold mb-6 text-center text-primary font-mono">
+          Intelligent Workout Optimization
+        </h2>
         <p className="text-xl text-center text-muted-foreground mb-12 max-w-3xl mx-auto">
           Our advanced statistical analysis engine learns from your performance data to suggest the optimal weight for
           every exercise.
