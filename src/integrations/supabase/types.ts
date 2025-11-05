@@ -67,6 +67,7 @@ export type Database = {
           id: string
           processed_at: string | null
           reason: string
+          session_token: string | null
           status: string
         }
         Insert: {
@@ -76,6 +77,7 @@ export type Database = {
           id?: string
           processed_at?: string | null
           reason: string
+          session_token?: string | null
           status?: string
         }
         Update: {
@@ -85,6 +87,7 @@ export type Database = {
           id?: string
           processed_at?: string | null
           reason?: string
+          session_token?: string | null
           status?: string
         }
         Relationships: []
