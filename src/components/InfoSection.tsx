@@ -59,7 +59,7 @@ export const InfoSection = () => {
             </li>
             <li className="flex items-start gap-2">
               <span className="text-primary font-bold">2.</span>
-              Our AI analyzes patterns in your performance using regression analysis and machine learning
+              Our Intelligence analyzes patterns in your performance using regression analysis and machine learning
             </li>
             <li className="flex items-start gap-2">
               <span className="text-primary font-bold">3.</span>
