@@ -12,8 +12,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { useEffect, useState } from "react";
 import { ArrowLeft, Plus, Trash2 } from "lucide-react";
-import { calculateSessionPredictions, type ExercisePrediction } from "@/lib/oneRepMaxCalculations";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { calculateSessionPredictions } from "@/lib/oneRepMaxCalculations";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 
 interface WorkoutLog {
@@ -34,8 +33,6 @@ export default function WorkoutLog() {
   const [exercises, setExercises] = useState<string[]>([]);
   const [logs, setLogs] = useState<WorkoutLog[]>([]);
   const [loading, setLoading] = useState(true);
-  const [predictions, setPredictions] = useState<ExercisePrediction[]>([]);
-  const [showPredictions, setShowPredictions] = useState(false);
   const [showCancelDialog, setShowCancelDialog] = useState(false);
 
   const form = useForm<WorkoutLogFormData>({
@@ -186,7 +183,6 @@ export default function WorkoutLog() {
     try {
       // Calculate predictions
       const sessionPredictions = calculateSessionPredictions(logs);
-      setPredictions(sessionPredictions);
 
       // Save predictions to database
       for (const exercisePred of sessionPredictions) {
@@ -215,8 +211,12 @@ export default function WorkoutLog() {
         .update({ completed: true })
         .eq("id", sessionId);
 
-      // Show predictions
-      setShowPredictions(true);
+      // Navigate to analysis page
+      toast({
+        title: "Success",
+        description: "Workout completed!",
+      });
+      navigate(`/workout/analysis/${sessionId}`);
     } catch (error) {
       toast({
         title: "Error",
@@ -249,11 +249,6 @@ export default function WorkoutLog() {
         variant: "destructive",
       });
     }
-  };
-
-  const handlePredictionsClose = () => {
-    setShowPredictions(false);
-    navigate("/workout");
   };
 
   return (
@@ -470,46 +465,6 @@ export default function WorkoutLog() {
             </CardContent>
           </Card>
         </div>
-
-        {/* Predictions Dialog */}
-        <Dialog open={showPredictions} onOpenChange={handlePredictionsClose}>
-          <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
-            <DialogHeader>
-              <DialogTitle>Workout Complete! 🎉</DialogTitle>
-              <DialogDescription>
-                Here are your predicted 1RM values based on today's performance
-              </DialogDescription>
-            </DialogHeader>
-            <div className="space-y-6 mt-4">
-              {predictions.map((pred) => (
-                <div key={pred.exerciseName} className="space-y-3">
-                  <h3 className="font-semibold text-lg">{pred.exerciseName}</h3>
-                  {pred.predictions.map((p, idx) => (
-                    <div key={idx} className="p-4 border rounded-lg bg-card">
-                      <p className="text-2xl font-bold text-primary mb-2">
-                        {p.predicted1RM} lbs
-                      </p>
-                      <div className="text-sm text-muted-foreground space-y-1">
-                        <p className="font-medium mb-2">Formula Breakdown:</p>
-                        {Object.entries(p.formulaWeights).map(([formula, data]) => (
-                          <div key={formula} className="flex justify-between">
-                            <span>{formula}:</span>
-                            <span>
-                              {data.value} lbs (weight: {(data.weight * 100).toFixed(1)}%)
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ))}
-            </div>
-            <Button onClick={handlePredictionsClose} className="w-full mt-4">
-              Done
-            </Button>
-          </DialogContent>
-        </Dialog>
 
         {/* Cancel Workout Dialog */}
         <AlertDialog open={showCancelDialog} onOpenChange={setShowCancelDialog}>

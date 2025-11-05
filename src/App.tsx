@@ -10,6 +10,7 @@ import NotFound from "./pages/NotFound";
 import WorkoutDashboard from "./pages/WorkoutDashboard";
 import WorkoutType from "./pages/WorkoutType";
 import WorkoutLog from "./pages/WorkoutLog";
+import PostWorkoutAnalysis from "./pages/PostWorkoutAnalysis";
 
 const queryClient = new QueryClient();
 
@@ -26,6 +27,7 @@ const App = () => (
           <Route path="/workout" element={<WorkoutDashboard />} />
           <Route path="/workout/type" element={<WorkoutType />} />
           <Route path="/workout/log/:sessionId" element={<WorkoutLog />} />
+          <Route path="/workout/analysis/:sessionId" element={<PostWorkoutAnalysis />} />
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
           <Route path="*" element={<NotFound />} />
         </Routes>
