@@ -1,5 +1,5 @@
 import { Button } from "@/components/ui/button";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useLocation } from "react-router-dom";
 import { Dumbbell, LogOut } from "lucide-react";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -7,6 +7,8 @@ import { supabase } from "@/integrations/supabase/client";
 export const Header = () => {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const navigate = useNavigate();
+  const location = useLocation();
+  const isOnWorkoutLog = location.pathname.startsWith("/workout/log");
 
   useEffect(() => {
     checkAuth();
@@ -38,11 +40,13 @@ export const Header = () => {
         <div className="flex items-center gap-4">
           {isAuthenticated ? (
             <>
-              <Link to="/workout">
-                <Button variant="ghost" className="font-mono">
-                  Workouts
-                </Button>
-              </Link>
+              {!isOnWorkoutLog && (
+                <Link to="/workout">
+                  <Button variant="ghost" className="font-mono">
+                    Workouts
+                  </Button>
+                </Link>
+              )}
               <Button variant="outline" onClick={handleSignOut} className="font-mono gap-2">
                 <LogOut className="w-4 h-4" />
                 Sign Out
