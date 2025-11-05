@@ -25,7 +25,9 @@ export default function WorkoutDashboard() {
   }, []);
 
   const checkAuth = async () => {
-    const { data: { session } } = await supabase.auth.getSession();
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
     if (!session) {
       navigate("/auth");
     }
@@ -33,10 +35,7 @@ export default function WorkoutDashboard() {
 
   const fetchSessions = async () => {
     try {
-      const { data, error } = await supabase
-        .from("workout_sessions")
-        .select("*")
-        .limit(10);
+      const { data, error } = await supabase.from("workout_sessions").select("*").limit(10);
 
       if (error) throw error;
       setSessions(data || []);
@@ -66,7 +65,7 @@ export default function WorkoutDashboard() {
           </div>
           <Button onClick={() => navigate("/workout/type")} size="lg" className="gap-2">
             <Plus className="w-5 h-5" />
-            Create Workout
+            New
           </Button>
         </div>
 
@@ -80,9 +79,7 @@ export default function WorkoutDashboard() {
               <Dumbbell className="w-12 h-12 mx-auto mb-4 text-muted-foreground" />
               <h3 className="text-xl font-semibold mb-2">No workouts yet</h3>
               <p className="text-muted-foreground mb-4">Start tracking your workouts by creating your first session</p>
-              <Button onClick={() => navigate("/workout/type")}>
-                Create Your First Workout
-              </Button>
+              <Button onClick={() => navigate("/workout/type")}>Create Your First Workout</Button>
             </CardContent>
           </Card>
         ) : (
@@ -100,9 +97,7 @@ export default function WorkoutDashboard() {
                           </span>
                         )}
                       </CardTitle>
-                      <CardDescription>
-                        Workout Session
-                      </CardDescription>
+                      <CardDescription>Workout Session</CardDescription>
                     </div>
                     {!session.completed && (
                       <Button
