@@ -11,7 +11,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { heroCalculatorSchema, type HeroCalculatorFormData } from "@/lib/heroCalculatorSchema";
 import { calculateOneRepMax } from "@/lib/oneRepMaxCalculations";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 
 export const HeroSection = () => {
@@ -19,6 +19,8 @@ export const HeroSection = () => {
   const { anonymousId, sessionToken, getDeviceInfo, getBrowserInfo } = useAnonymousTracking();
   const [prediction, setPrediction] = useState<{ predicted1RM: number; formulaWeights: Record<string, { value: number; weight: number }> } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [isCalculating, setIsCalculating] = useState(false);
+  const [progress, setProgress] = useState(0);
 
   const form = useForm<HeroCalculatorFormData>({
     resolver: zodResolver(heroCalculatorSchema),
@@ -48,6 +50,8 @@ export const HeroSection = () => {
   const onSubmit = async (data: HeroCalculatorFormData) => {
     setError(null);
     setPrediction(null);
+    setIsCalculating(true);
+    setProgress(0);
 
     // Track submission
     await trackInteraction("hero_calculator_submit", JSON.stringify({
@@ -55,15 +59,48 @@ export const HeroSection = () => {
       reps: data.reps,
     }));
 
-    try {
-      const weight = parseFloat(data.weight);
-      const reps = parseInt(data.reps);
+    const weight = parseFloat(data.weight);
+    const reps = parseInt(data.reps);
 
-      const result = calculateOneRepMax(weight, reps);
-      setPrediction(result);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to calculate 1RM");
-    }
+    // Simulate progress for first 2 seconds (0-90%)
+    const progressInterval = setInterval(() => {
+      setProgress((prev) => {
+        if (prev >= 90) {
+          clearInterval(progressInterval);
+          return prev;
+        }
+        // Random increment between 5-15%
+        const increment = Math.floor(Math.random() * 11) + 5;
+        return Math.min(prev + increment, 90);
+      });
+    }, 150);
+
+    // After 2 seconds, calculate and complete
+    setTimeout(() => {
+      clearInterval(progressInterval);
+      
+      try {
+        const result = calculateOneRepMax(weight, reps);
+        
+        // Animate from 90% to 100% over the last second
+        let currentProgress = 90;
+        const finalInterval = setInterval(() => {
+          currentProgress += 2;
+          setProgress(currentProgress);
+          
+          if (currentProgress >= 100) {
+            clearInterval(finalInterval);
+            setPrediction(result);
+            setIsCalculating(false);
+            setProgress(100);
+          }
+        }, 20);
+      } catch (err) {
+        clearInterval(progressInterval);
+        setError(err instanceof Error ? err.message : "Failed to calculate 1RM");
+        setIsCalculating(false);
+      }
+    }, 2000);
   };
 
   return (
@@ -149,9 +186,9 @@ export const HeroSection = () => {
                     />
                   </div>
 
-                  <Button type="submit" className="w-full gap-2" size="lg">
+                  <Button type="submit" className="w-full gap-2" size="lg" disabled={isCalculating}>
                     <Calculator className="w-4 h-4" />
-                    Calculate 1RM
+                    {isCalculating ? "Calculating..." : "Calculate 1RM"}
                   </Button>
                 </form>
               </Form>
@@ -171,7 +208,7 @@ export const HeroSection = () => {
             <CardHeader>
               <CardTitle className="text-2xl">Your Results</CardTitle>
               <CardDescription>
-                {prediction ? "Based on your input" : "Enter your workout data to see results"}
+                {isCalculating ? "Calculating your max..." : prediction ? "Based on your input" : "Enter your workout data to see results"}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -181,38 +218,43 @@ export const HeroSection = () => {
                 </div>
               )}
 
-              {prediction ? (
-                <>
+              {isCalculating && (
+                <div className="space-y-4">
                   <div className="p-6 bg-primary/10 rounded-lg text-center">
+                    <p className="text-sm text-muted-foreground mb-4">Processing calculations...</p>
+                    <div className="w-full bg-secondary rounded-full h-3 overflow-hidden">
+                      <div
+                        className="h-full bg-primary transition-all duration-200 ease-out"
+                        style={{ width: `${progress}%` }}
+                      />
+                    </div>
+                    <p className="text-2xl font-bold text-primary mt-4">{progress}%</p>
+                  </div>
+                  <div className="text-sm text-muted-foreground text-center">
+                    <p className="animate-pulse">Analyzing your lift data with multiple formulas...</p>
+                  </div>
+                </div>
+              )}
+
+              {!isCalculating && prediction && (
+                <>
+                  <div className="p-6 bg-primary/10 rounded-lg text-center animate-fade-in">
                     <p className="text-sm text-muted-foreground mb-2">Predicted 1RM</p>
                     <p className="text-5xl font-bold text-primary">
                       {prediction.predicted1RM} lbs
                     </p>
                   </div>
 
-                  <div className="space-y-3">
-                    <p className="font-semibold text-sm">Formula Breakdown:</p>
-                    {Object.entries(prediction.formulaWeights).map(([formula, data]) => (
-                      <div key={formula} className="flex justify-between items-center p-3 bg-card rounded-lg border">
-                        <span className="font-medium">{formula}</span>
-                        <div className="text-right">
-                          <p className="font-bold text-primary">{data.value} lbs</p>
-                          <p className="text-xs text-muted-foreground">
-                            Weight: {(data.weight * 100).toFixed(1)}%
-                          </p>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-
                   <div className="pt-4 border-t text-sm text-muted-foreground">
                     <p>
                       This prediction uses weighted formulas (Epley, Brzycki, Lander, Lombardi, Wathen)
-                      based on their scientific accuracy (r-value) for your rep range.
+                      based on their scientific accuracy for your rep range.
                     </p>
                   </div>
                 </>
-              ) : (
+              )}
+
+              {!isCalculating && !prediction && !error && (
                 <div className="text-center py-12 text-muted-foreground">
                   <Calculator className="w-16 h-16 mx-auto mb-4 opacity-20" />
                   <p>Fill out the form to calculate your predicted 1-rep max</p>
