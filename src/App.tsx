@@ -7,6 +7,9 @@ import Index from "./pages/Index";
 import Auth from "./pages/Auth";
 import Privacy from "./pages/Privacy";
 import NotFound from "./pages/NotFound";
+import WorkoutDashboard from "./pages/WorkoutDashboard";
+import WorkoutType from "./pages/WorkoutType";
+import WorkoutLog from "./pages/WorkoutLog";
 
 const queryClient = new QueryClient();
 
@@ -20,6 +23,9 @@ const App = () => (
           <Route path="/" element={<Index />} />
           <Route path="/auth" element={<Auth />} />
           <Route path="/privacy" element={<Privacy />} />
+          <Route path="/workout" element={<WorkoutDashboard />} />
+          <Route path="/workout/type" element={<WorkoutType />} />
+          <Route path="/workout/log/:sessionId" element={<WorkoutLog />} />
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
           <Route path="*" element={<NotFound />} />
         </Routes>
