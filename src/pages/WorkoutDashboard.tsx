@@ -11,6 +11,7 @@ interface WorkoutSession {
   id: string;
   workout_type: string;
   created_at: string;
+  completed: boolean;
 }
 
 export default function WorkoutDashboard() {
@@ -52,6 +53,10 @@ export default function WorkoutDashboard() {
     }
   };
 
+  const continueSession = (sessionId: string, workoutType: string) => {
+    navigate(`/workout/log/${sessionId}?type=${workoutType}`);
+  };
+
   return (
     <div className="min-h-screen bg-background">
       <Header />
@@ -85,13 +90,34 @@ export default function WorkoutDashboard() {
         ) : (
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             {sessions.map((session) => (
-              <Card key={session.id} className="cursor-pointer hover:border-primary transition-colors">
+              <Card key={session.id} className="hover:border-primary transition-colors">
                 <CardHeader>
-                  <CardTitle>{session.workout_type}</CardTitle>
-                  <CardDescription>
-                    {new Date(session.created_at).toLocaleDateString()} at{" "}
-                    {new Date(session.created_at).toLocaleTimeString()}
-                  </CardDescription>
+                  <div className="flex items-start justify-between">
+                    <div className="flex-1">
+                      <CardTitle className="flex items-center gap-2">
+                        {session.workout_type}
+                        {!session.completed && (
+                          <span className="text-xs bg-orange-500/10 text-orange-500 px-2 py-1 rounded font-normal">
+                            Incomplete
+                          </span>
+                        )}
+                      </CardTitle>
+                      <CardDescription>
+                        {new Date(session.created_at).toLocaleDateString()} at{" "}
+                        {new Date(session.created_at).toLocaleTimeString()}
+                      </CardDescription>
+                    </div>
+                    {!session.completed && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => continueSession(session.id, session.workout_type)}
+                        className="ml-2"
+                      >
+                        Continue
+                      </Button>
+                    )}
+                  </div>
                 </CardHeader>
               </Card>
             ))}

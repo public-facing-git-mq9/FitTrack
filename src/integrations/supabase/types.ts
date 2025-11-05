@@ -448,20 +448,50 @@ export type Database = {
           },
         ]
       }
+      workout_predictions: {
+        Row: {
+          created_at: string
+          exercise_name: string
+          formula_weights: Json
+          id: string
+          predicted_1rm: number
+          session_id: string
+        }
+        Insert: {
+          created_at?: string
+          exercise_name: string
+          formula_weights: Json
+          id?: string
+          predicted_1rm: number
+          session_id: string
+        }
+        Update: {
+          created_at?: string
+          exercise_name?: string
+          formula_weights?: Json
+          id?: string
+          predicted_1rm?: number
+          session_id?: string
+        }
+        Relationships: []
+      }
       workout_sessions: {
         Row: {
+          completed: boolean
           created_at: string
           id: string
           user_id: string
           workout_type: string
         }
         Insert: {
+          completed?: boolean
           created_at?: string
           id?: string
           user_id: string
           workout_type: string
         }
         Update: {
+          completed?: boolean
           created_at?: string
           id?: string
           user_id?: string
