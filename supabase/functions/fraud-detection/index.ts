@@ -50,8 +50,8 @@ serve(async (req) => {
     let latitude = null;
     let longitude = null;
 
-    // If 2 or more attempts in the same session, trigger fraud analysis
-    if (attemptCount >= 2) {
+    // If 3 or more attempts in the same session, trigger fraud analysis (allows 2 attempts before triggering)
+    if (attemptCount >= 3) {
       console.log('Fraud analysis triggered - multiple attempts detected');
       fraudTriggered = true;
       fraudScore = 50;

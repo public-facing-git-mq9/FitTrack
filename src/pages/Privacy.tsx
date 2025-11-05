@@ -45,32 +45,41 @@ const Privacy = () => {
 
             <section>
               <h2 className="text-2xl font-bold mb-3 text-foreground">Data We Collect</h2>
+              <p className="mb-3">We collect minimal data necessary to provide our service:</p>
               <ul className="list-disc list-inside space-y-2">
                 <li>Email address for account creation</li>
-                <li>Browser user agent string</li>
-                <li>Operating system information</li>
-                <li>IP address for fraud detection</li>
-                <li>Approximate geolocation (when fraud is detected)</li>
-                <li>Session tokens and authentication attempts</li>
+                <li>Operating system information (always collected)</li>
+                <li>Session tokens for authentication</li>
               </ul>
+              <div className="mt-4 p-4 bg-accent/10 border border-accent/20 rounded-lg">
+                <p className="font-semibold text-foreground mb-2">Fraud Detection Data (Only Collected When Fraud is Detected)</p>
+                <p className="mb-2">The following data is <strong>only collected when suspicious activity is detected</strong> (3 or more failed login attempts in the same session):</p>
+                <ul className="list-disc list-inside space-y-1 ml-4">
+                  <li>Browser user agent string</li>
+                  <li>IP address</li>
+                  <li>Approximate geolocation</li>
+                </ul>
+                <p className="mt-2 text-sm">Under normal circumstances, this data is never collected or stored.</p>
+              </div>
             </section>
 
             <section>
               <h2 className="text-2xl font-bold mb-3 text-foreground">How We Use Your Data</h2>
               <ul className="list-disc list-inside space-y-2">
                 <li>To provide and maintain our service</li>
-                <li>To detect and prevent fraudulent activity</li>
+                <li>To detect and prevent fraudulent activity (only when suspicious patterns are detected)</li>
                 <li>To improve our security measures</li>
-                <li>To analyze usage patterns and optimize performance</li>
+                <li>To protect your account from unauthorized access</li>
               </ul>
             </section>
 
             <section>
               <h2 className="text-2xl font-bold mb-3 text-foreground">Fraud Detection</h2>
               <p>
-                When multiple login attempts are detected from the same session, we automatically
-                trigger enhanced security measures including IP geolocation lookup. This helps us
-                protect your account from unauthorized access.
+                Our fraud detection system only activates when we detect 3 or more failed login attempts 
+                from the same session. This allows legitimate users to make occasional mistakes without 
+                triggering any additional data collection. When activated, we collect IP address and 
+                approximate geolocation to help protect your account from unauthorized access attempts.
               </p>
             </section>
 
