@@ -59,6 +59,36 @@ export type Database = {
         }
         Relationships: []
       }
+      data_deletion_requests: {
+        Row: {
+          additional_details: string | null
+          created_at: string
+          email: string
+          id: string
+          processed_at: string | null
+          reason: string
+          status: string
+        }
+        Insert: {
+          additional_details?: string | null
+          created_at?: string
+          email: string
+          id?: string
+          processed_at?: string | null
+          reason: string
+          status?: string
+        }
+        Update: {
+          additional_details?: string | null
+          created_at?: string
+          email?: string
+          id?: string
+          processed_at?: string | null
+          reason?: string
+          status?: string
+        }
+        Relationships: []
+      }
       form_completion_tracking: {
         Row: {
           anonymous_id: string
