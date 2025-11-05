@@ -98,6 +98,49 @@ const Privacy = () => {
                 the app support channels.
               </p>
             </section>
+
+            <section className="border-t border-border pt-6 mt-8">
+              <h2 className="text-2xl font-bold mb-3 text-foreground">Request Data Deletion</h2>
+              <div className="bg-card border border-border rounded-lg p-6 space-y-4">
+                <p>
+                  You have the right to request deletion of your personal data at any time. 
+                  This includes:
+                </p>
+                <ul className="list-disc list-inside space-y-2 ml-4">
+                  <li>All authentication attempt records and fraud detection data</li>
+                  <li>Your account information and email address</li>
+                  <li>Any other personal data we have collected</li>
+                </ul>
+                
+                <div className="mt-4 p-4 bg-accent/10 border border-accent/20 rounded-lg">
+                  <p className="font-semibold text-foreground mb-2">
+                    Believe the fraud detection was triggered incorrectly?
+                  </p>
+                  <p className="text-sm">
+                    If you believe our fraud detection system was triggered in error for your account, 
+                    you can request immediate deletion of all fraud-related data associated with your 
+                    session or account.
+                  </p>
+                </div>
+
+                <div className="mt-6">
+                  <h3 className="font-semibold text-foreground mb-2">How to Request Deletion</h3>
+                  <p className="mb-3">
+                    To request deletion of your data, please email us at:
+                  </p>
+                  <a 
+                    href="mailto:privacy@workouttracker.app?subject=Data%20Deletion%20Request"
+                    className="inline-flex items-center gap-2 px-6 py-3 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors font-medium"
+                  >
+                    privacy@workouttracker.app
+                  </a>
+                  <p className="mt-3 text-sm text-muted-foreground">
+                    Please include your email address and specify what data you would like deleted. 
+                    We will process your request within 30 days and confirm once completed.
+                  </p>
+                </div>
+              </div>
+            </section>
           </div>
         </div>
       </div>
