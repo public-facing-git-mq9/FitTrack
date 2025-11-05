@@ -11,7 +11,6 @@ import html2canvas from "html2canvas";
 interface WorkoutSession {
   id: string;
   workout_type: string;
-  created_at: string;
 }
 
 interface Prediction {
@@ -19,7 +18,6 @@ interface Prediction {
   predicted_1rm: number;
   formula_weights: any;
   session_id: string;
-  created_at: string;
 }
 
 interface ExerciseAnalysis {
@@ -55,10 +53,9 @@ export default function PostWorkoutAnalysis() {
       // Fetch last 4 completed sessions of the same workout type (including current)
       const { data: sessions, error: sessionsError } = await supabase
         .from("workout_sessions")
-        .select("id, created_at")
+        .select("id")
         .eq("workout_type", currentSession.workout_type)
         .eq("completed", true)
-        .order("created_at", { ascending: false })
         .limit(4);
 
       if (sessionsError) throw sessionsError;
@@ -69,8 +66,7 @@ export default function PostWorkoutAnalysis() {
       const { data: predictions, error: predictionsError } = await supabase
         .from("workout_predictions")
         .select("*")
-        .in("session_id", sessionIds)
-        .order("created_at", { ascending: false });
+        .in("session_id", sessionIds);
 
       if (predictionsError) throw predictionsError;
 
@@ -179,11 +175,7 @@ export default function PostWorkoutAnalysis() {
               {session?.workout_type} Session
             </p>
             <p className="text-sm text-muted-foreground">
-              {new Date(session?.created_at || "").toLocaleDateString("en-US", {
-                year: "numeric",
-                month: "long",
-                day: "numeric",
-              })}
+              Session completed
             </p>
           </div>
 

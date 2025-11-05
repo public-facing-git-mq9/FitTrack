@@ -10,7 +10,6 @@ import { useToast } from "@/hooks/use-toast";
 interface WorkoutSession {
   id: string;
   workout_type: string;
-  created_at: string;
   completed: boolean;
 }
 
@@ -37,7 +36,6 @@ export default function WorkoutDashboard() {
       const { data, error } = await supabase
         .from("workout_sessions")
         .select("*")
-        .order("created_at", { ascending: false })
         .limit(10);
 
       if (error) throw error;
@@ -103,8 +101,7 @@ export default function WorkoutDashboard() {
                         )}
                       </CardTitle>
                       <CardDescription>
-                        {new Date(session.created_at).toLocaleDateString()} at{" "}
-                        {new Date(session.created_at).toLocaleTimeString()}
+                        Workout Session
                       </CardDescription>
                     </div>
                     {!session.completed && (

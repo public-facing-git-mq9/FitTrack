@@ -97,8 +97,7 @@ export default function WorkoutLog() {
       const { data, error } = await supabase
         .from("workout_logs")
         .select("*")
-        .eq("session_id", sessionId)
-        .order("created_at", { ascending: true });
+        .eq("session_id", sessionId);
 
       if (error) throw error;
       setLogs(data || []);

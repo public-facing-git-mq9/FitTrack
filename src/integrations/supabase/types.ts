@@ -386,21 +386,18 @@ export type Database = {
       workout_exercises: {
         Row: {
           category: string
-          created_at: string
           id: string
           name: string
           user_id: string
         }
         Insert: {
           category: string
-          created_at?: string
           id?: string
           name: string
           user_id: string
         }
         Update: {
           category?: string
-          created_at?: string
           id?: string
           name?: string
           user_id?: string
@@ -409,7 +406,6 @@ export type Database = {
       }
       workout_logs: {
         Row: {
-          created_at: string
           exercise_name: string
           id: string
           reps: number
@@ -419,7 +415,6 @@ export type Database = {
           weight: number
         }
         Insert: {
-          created_at?: string
           exercise_name: string
           id?: string
           reps: number
@@ -429,7 +424,6 @@ export type Database = {
           weight: number
         }
         Update: {
-          created_at?: string
           exercise_name?: string
           id?: string
           reps?: number
@@ -450,7 +444,6 @@ export type Database = {
       }
       workout_predictions: {
         Row: {
-          created_at: string
           exercise_name: string
           formula_weights: Json
           id: string
@@ -458,7 +451,6 @@ export type Database = {
           session_id: string
         }
         Insert: {
-          created_at?: string
           exercise_name: string
           formula_weights: Json
           id?: string
@@ -466,7 +458,6 @@ export type Database = {
           session_id: string
         }
         Update: {
-          created_at?: string
           exercise_name?: string
           formula_weights?: Json
           id?: string
@@ -478,21 +469,18 @@ export type Database = {
       workout_sessions: {
         Row: {
           completed: boolean
-          created_at: string
           id: string
           user_id: string
           workout_type: string
         }
         Insert: {
           completed?: boolean
-          created_at?: string
           id?: string
           user_id: string
           workout_type: string
         }
         Update: {
           completed?: boolean
-          created_at?: string
           id?: string
           user_id?: string
           workout_type?: string
