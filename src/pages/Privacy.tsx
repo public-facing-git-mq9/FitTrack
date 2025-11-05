@@ -13,6 +13,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { obfuscate, deobfuscate } from "@/lib/obfuscation";
+import { useAnonymousTracking } from "@/hooks/useAnonymousTracking";
 
 const CookiePolicySection = () => {
   useSectionTiming("cookie_policy");
@@ -147,6 +148,7 @@ const DeletionRequestSection = () => {
   useSectionTiming("deletion_request");
   const { toast } = useToast();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const { sessionToken } = useAnonymousTracking();
 
   const form = useForm<DeletionRequestFormData>({
     resolver: zodResolver(deletionRequestSchema),
@@ -160,21 +162,37 @@ const DeletionRequestSection = () => {
   const onSubmit = async (data: DeletionRequestFormData) => {
     setIsSubmitting(true);
     try {
-      const { error } = await supabase.from("data_deletion_requests").insert([
-        {
+      // Call edge function with rate limiting and fraud detection
+      const { data: result, error } = await supabase.functions.invoke('deletion-request', {
+        body: {
           email: data.email,
           reason: data.reason,
           additional_details: data.additional_details || null,
+          session_token: sessionToken,
         },
-      ]);
+      });
 
       if (error) throw error;
 
-      toast({
-        title: "Request Submitted",
-        description: "Your data deletion request has been received. We will process it within 30 days.",
-      });
-      form.reset();
+      if (result?.fraud_triggered) {
+        toast({
+          title: "Security Alert",
+          description: "Suspicious activity detected. Your request has been flagged for review.",
+          variant: "destructive",
+        });
+      } else if (result?.rate_limited) {
+        toast({
+          title: "Too Many Requests",
+          description: "Please wait before submitting another request.",
+          variant: "destructive",
+        });
+      } else {
+        toast({
+          title: "Request Submitted",
+          description: "Your data deletion request has been received. We will process it within 30 days.",
+        });
+        form.reset();
+      }
     } catch (error) {
       toast({
         title: "Error",
