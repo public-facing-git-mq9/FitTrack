@@ -8,7 +8,7 @@ export const Header = () => {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
-  const isOnWorkoutLog = location.pathname.startsWith("/workout/log");
+  const isOnWorkoutPage = location.pathname.startsWith("/workout");
 
   useEffect(() => {
     checkAuth();
@@ -40,7 +40,7 @@ export const Header = () => {
         <div className="flex items-center gap-4">
           {isAuthenticated ? (
             <>
-              {!isOnWorkoutLog && (
+              {!isOnWorkoutPage && (
                 <Link to="/workout">
                   <Button variant="ghost" className="font-mono">
                     Workouts
