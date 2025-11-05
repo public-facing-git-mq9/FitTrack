@@ -17,7 +17,10 @@ import { supabase } from "@/integrations/supabase/client";
 export const HeroSection = () => {
   useSectionTiming("hero_section");
   const { anonymousId, sessionToken, getDeviceInfo, getBrowserInfo } = useAnonymousTracking();
-  const [prediction, setPrediction] = useState<{ predicted1RM: number; formulaWeights: Record<string, { value: number; weight: number }> } | null>(null);
+  const [prediction, setPrediction] = useState<{
+    predicted1RM: number;
+    formulaWeights: Record<string, { value: number; weight: number }>;
+  } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isCalculating, setIsCalculating] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -54,10 +57,13 @@ export const HeroSection = () => {
     setProgress(0);
 
     // Track submission
-    await trackInteraction("hero_calculator_submit", JSON.stringify({
-      weight: data.weight,
-      reps: data.reps,
-    }));
+    await trackInteraction(
+      "hero_calculator_submit",
+      JSON.stringify({
+        weight: data.weight,
+        reps: data.reps,
+      }),
+    );
 
     const weight = parseFloat(data.weight);
     const reps = parseInt(data.reps);
@@ -78,16 +84,16 @@ export const HeroSection = () => {
     // After 2 seconds, calculate and complete
     setTimeout(() => {
       clearInterval(progressInterval);
-      
+
       try {
         const result = calculateOneRepMax(weight, reps);
-        
+
         // Animate from 90% to 100% over the last second
         let currentProgress = 90;
         const finalInterval = setInterval(() => {
           currentProgress += 2;
           setProgress(currentProgress);
-          
+
           if (currentProgress >= 100) {
             clearInterval(finalInterval);
             setPrediction(result);
@@ -113,7 +119,8 @@ export const HeroSection = () => {
             Max Potential
           </h1>
           <p className="text-xl text-muted-foreground max-w-3xl mx-auto">
-            Enter your workout data below and see your predicted 1-rep max instantly using scientifically validated formulas
+            Enter your workout data below and see your predicted 1-rep max instantly using scientifically validated
+            formulas
           </p>
         </div>
 
@@ -124,9 +131,7 @@ export const HeroSection = () => {
                 <Calculator className="w-6 h-6" />
                 Try the Calculator
               </CardTitle>
-              <CardDescription>
-                Input your exercise details to see your predicted maximum lift
-              </CardDescription>
+              <CardDescription>Input your exercise details to see your predicted maximum lift</CardDescription>
             </CardHeader>
             <CardContent>
               <Form {...form}>
@@ -208,15 +213,15 @@ export const HeroSection = () => {
             <CardHeader>
               <CardTitle className="text-2xl">Your Results</CardTitle>
               <CardDescription>
-                {isCalculating ? "Calculating your max..." : prediction ? "Based on your input" : "Enter your workout data to see results"}
+                {isCalculating
+                  ? "Calculating your max..."
+                  : prediction
+                    ? "Based on your input"
+                    : "Enter your workout data to see results"}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              {error && (
-                <div className="p-4 bg-destructive/10 text-destructive rounded-lg">
-                  {error}
-                </div>
-              )}
+              {error && <div className="p-4 bg-destructive/10 text-destructive rounded-lg">{error}</div>}
 
               {isCalculating && (
                 <div className="space-y-4">
@@ -240,17 +245,10 @@ export const HeroSection = () => {
                 <>
                   <div className="p-6 bg-primary/10 rounded-lg text-center animate-fade-in">
                     <p className="text-sm text-muted-foreground mb-2">Predicted 1RM</p>
-                    <p className="text-5xl font-bold text-primary">
-                      {prediction.predicted1RM} lbs
-                    </p>
+                    <p className="text-5xl font-bold text-primary">{prediction.predicted1RM} lbs</p>
                   </div>
 
-                  <div className="pt-4 border-t text-sm text-muted-foreground">
-                    <p>
-                      This prediction uses weighted formulas (Epley, Brzycki, Lander, Lombardi, Wathen)
-                      based on their scientific accuracy for your rep range.
-                    </p>
-                  </div>
+                  <div className="pt-4 border-t text-sm text-muted-foreground"></div>
                 </>
               )}
 
