@@ -25,7 +25,8 @@ serve(async (req) => {
 
     const { email, reason, additional_details, session_token }: DeletionRequest = await req.json();
 
-    console.log(`Deletion request received for email: ${email}, session: ${session_token}`);
+    // Log without sensitive data
+    console.log('Deletion request received');
 
     // Check rate limiting - count requests from this session in last 15 minutes
     const fifteenMinutesAgo = new Date(Date.now() - 15 * 60 * 1000).toISOString();
@@ -43,7 +44,7 @@ serve(async (req) => {
 
     // Rate limit: max 3 requests per 15 minutes
     if (requestCount >= 3) {
-      console.warn(`Rate limit exceeded for session: ${session_token}`);
+      console.warn('Rate limit exceeded for deletion request');
       
       // Trigger fraud detection
       await supabase.functions.invoke('fraud-detection', {
@@ -84,7 +85,7 @@ serve(async (req) => {
     const hasSuspiciousContent = suspiciousPatterns.some(pattern => pattern.test(allInputs));
 
     if (hasSuspiciousContent) {
-      console.warn(`Suspicious input detected from session: ${session_token}`);
+      console.warn('Suspicious input detected in deletion request');
       
       // Trigger fraud detection
       await supabase.functions.invoke('fraud-detection', {
@@ -119,7 +120,7 @@ serve(async (req) => {
       throw insertError;
     }
 
-    console.log(`Deletion request successfully recorded for ${email}`);
+    console.log('Deletion request successfully recorded');
 
     return new Response(
       JSON.stringify({ success: true }),

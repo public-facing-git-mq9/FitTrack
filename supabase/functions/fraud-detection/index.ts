@@ -25,7 +25,7 @@ serve(async (req) => {
                      req.headers.get('x-real-ip') || 
                      'unknown';
 
-    console.log('Fraud check initiated for session:', sessionToken);
+    console.log('Fraud check initiated');
 
     // Initialize Supabase client
     const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
@@ -63,7 +63,7 @@ serve(async (req) => {
           const geoData = await geoResponse.json();
           latitude = geoData.latitude;
           longitude = geoData.longitude;
-          console.log('Geolocation obtained:', { latitude, longitude });
+          console.log('Geolocation obtained');
 
           // Increase fraud score if using VPN/proxy
           if (geoData.org?.toLowerCase().includes('vpn') || 
@@ -108,7 +108,7 @@ serve(async (req) => {
       throw insertError;
     }
 
-    console.log('Auth attempt recorded:', { fraudTriggered, fraudScore, attemptCount });
+    console.log('Auth attempt recorded:', { fraudTriggered, attemptCount });
 
     return new Response(
       JSON.stringify({
