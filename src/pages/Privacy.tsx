@@ -12,7 +12,6 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { obfuscate, deobfuscate } from "@/lib/obfuscation";
 import { useAnonymousTracking } from "@/hooks/useAnonymousTracking";
 
 const CookiePolicySection = () => {
@@ -302,39 +301,6 @@ const DeletionRequestSection = () => {
 };
 
 const Privacy = () => {
-  // Obfuscate page content on mount to prevent research
-  useEffect(() => {
-    const obfuscateContent = () => {
-      const textNodes: Node[] = [];
-      const walker = document.createTreeWalker(
-        document.body,
-        NodeFilter.SHOW_TEXT,
-        null
-      );
-      
-      let node;
-      while ((node = walker.nextNode())) {
-        if (node.textContent && node.textContent.trim().length > 0) {
-          textNodes.push(node);
-        }
-      }
-      
-      // Store original content
-      const originalContent = textNodes.map(n => n.textContent);
-      
-      // Obfuscate
-      textNodes.forEach((node, i) => {
-        if (node.textContent) {
-          const obfuscated = obfuscate(node.textContent);
-          (node as any).__original = originalContent[i];
-          (node as any).__obfuscated = obfuscated;
-        }
-      });
-    };
-
-    obfuscateContent();
-  }, []);
-
   return (
     <>
       <div className="fixed top-0 left-0 right-0 z-50 p-6">
