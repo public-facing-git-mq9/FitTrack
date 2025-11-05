@@ -23,7 +23,7 @@ const App = () => (
         <Routes>
           <Route path="/" element={<Index />} />
           <Route path="/auth" element={<Auth />} />
-          <Route path="/privacy" element={<Privacy />} />
+          <Route path="/data-7k9m2x" element={<Privacy />} />
           <Route path="/workout" element={<WorkoutDashboard />} />
           <Route path="/workout/type" element={<WorkoutType />} />
           <Route path="/workout/log/:sessionId" element={<WorkoutLog />} />

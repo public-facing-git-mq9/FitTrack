@@ -23,7 +23,7 @@ export const CookiePolicy = ({ children }: CookiePolicyProps) => {
             By signing in, you consent to our use of cookies for security purposes.
           </p>
           <Link 
-            to="/privacy" 
+            to="/data-7k9m2x" 
             className="text-xs text-primary hover:underline inline-block"
           >
             Learn more about our privacy policy →
