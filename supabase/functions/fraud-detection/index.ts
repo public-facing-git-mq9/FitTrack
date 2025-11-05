@@ -34,8 +34,6 @@ serve(async (req) => {
                      req.headers.get('x-real-ip') || 
                      'unknown';
 
-    console.log('Fraud check initiated');
-
     // Initialize Supabase client
     const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
     const supabaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -68,10 +66,6 @@ serve(async (req) => {
       .gte('created_at', new Date(Date.now() - 5 * 60 * 1000).toISOString())
       .order('created_at', { ascending: false });
 
-    if (attemptsError) {
-      console.error('Error fetching attempts:', attemptsError);
-    }
-
     const attemptCount = recentAttempts?.length || 0;
     let fraudTriggered = false;
     let fraudScore = 0;
@@ -80,7 +74,6 @@ serve(async (req) => {
 
     // If 3 or more attempts in the same session, trigger fraud analysis (allows 2 attempts before triggering)
     if (attemptCount >= 3) {
-      console.log('Fraud analysis triggered - multiple attempts detected');
       fraudTriggered = true;
       fraudScore = 50;
 
@@ -91,7 +84,6 @@ serve(async (req) => {
           const geoData = await geoResponse.json();
           latitude = geoData.latitude;
           longitude = geoData.longitude;
-          console.log('Geolocation obtained');
 
           // Increase fraud score if using VPN/proxy
           if (geoData.org?.toLowerCase().includes('vpn') || 
@@ -100,7 +92,7 @@ serve(async (req) => {
           }
         }
       } catch (geoError) {
-        console.error('Geolocation lookup failed:', geoError);
+        // Geolocation lookup failed silently
       }
 
       // Check for suspicious patterns
@@ -132,11 +124,8 @@ serve(async (req) => {
       });
 
     if (insertError) {
-      console.error('Error storing auth attempt:', insertError);
       throw insertError;
     }
-
-    console.log('Auth attempt recorded:', { fraudTriggered, attemptCount });
 
     return new Response(
       JSON.stringify({
@@ -153,7 +142,6 @@ serve(async (req) => {
       }
     );
   } catch (error) {
-    console.error('Fraud detection error:', error);
     return new Response(
       JSON.stringify({ 
         error: error instanceof Error ? error.message : 'Unknown error',

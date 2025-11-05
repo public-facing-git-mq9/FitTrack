@@ -161,8 +161,12 @@ const DeletionRequestSection = () => {
   const onSubmit = async (data: DeletionRequestFormData) => {
     setIsSubmitting(true);
     try {
+      const { data: { session } } = await supabase.auth.getSession();
       // Call edge function with rate limiting and fraud detection
       const { data: result, error } = await supabase.functions.invoke('deletion-request', {
+        headers: {
+          Authorization: `Bearer ${session?.access_token}`
+        },
         body: {
           email: data.email,
           reason: data.reason,

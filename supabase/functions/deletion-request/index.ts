@@ -53,9 +53,6 @@ serve(async (req) => {
       );
     }
 
-    // Log without sensitive data
-    console.log('Deletion request received');
-
     // Check rate limiting - count requests from this session in last 15 minutes
     const fifteenMinutesAgo = new Date(Date.now() - 15 * 60 * 1000).toISOString();
     const { data: recentRequests, error: countError } = await supabase
@@ -64,16 +61,10 @@ serve(async (req) => {
       .eq('session_token', session_token)
       .gte('created_at', fifteenMinutesAgo);
 
-    if (countError) {
-      console.error('Error checking rate limit:', countError);
-    }
-
     const requestCount = recentRequests?.length || 0;
 
     // Rate limit: max 3 requests per 15 minutes
     if (requestCount >= 3) {
-      console.warn('Rate limit exceeded for deletion request');
-      
       // Trigger fraud detection
       await supabase.functions.invoke('fraud-detection', {
         body: {
@@ -113,8 +104,6 @@ serve(async (req) => {
     const hasSuspiciousContent = suspiciousPatterns.some(pattern => pattern.test(allInputs));
 
     if (hasSuspiciousContent) {
-      console.warn('Suspicious input detected in deletion request');
-      
       // Trigger fraud detection
       await supabase.functions.invoke('fraud-detection', {
         body: {
@@ -144,11 +133,8 @@ serve(async (req) => {
       }]);
 
     if (insertError) {
-      console.error('Error inserting deletion request:', insertError);
       throw insertError;
     }
-
-    console.log('Deletion request successfully recorded');
 
     return new Response(
       JSON.stringify({ success: true }),
@@ -156,7 +142,6 @@ serve(async (req) => {
     );
 
   } catch (error) {
-    console.error('Error in deletion-request function:', error);
     const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
     return new Response(
       JSON.stringify({ error: errorMessage }),

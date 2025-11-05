@@ -33,7 +33,11 @@ const Auth = () => {
     const userAgent = navigator.userAgent;
     
     try {
+      const { data: { session } } = await supabase.auth.getSession();
       const { data, error } = await supabase.functions.invoke('fraud-detection', {
+        headers: {
+          Authorization: `Bearer ${session?.access_token}`
+        },
         body: {
           sessionToken,
           email,
@@ -44,7 +48,6 @@ const Auth = () => {
       if (error) throw error;
 
       if (data?.fraudTriggered) {
-        console.warn('Fraud detection triggered:', data);
         toast({
           title: "Security Alert",
           description: "Unusual activity detected. Please try again later.",
@@ -55,7 +58,6 @@ const Auth = () => {
 
       return true;
     } catch (error) {
-      console.error('Fraud check error:', error);
       return true; // Allow login to proceed if fraud check fails
     }
   };

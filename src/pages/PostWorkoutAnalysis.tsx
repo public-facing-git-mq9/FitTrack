@@ -107,7 +107,6 @@ export default function PostWorkoutAnalysis() {
 
       setAnalysis(analysisResults);
     } catch (error) {
-      console.error("Error fetching analysis:", error);
       toast.error("Failed to load workout analysis");
     } finally {
       setLoading(false);
@@ -141,7 +140,6 @@ export default function PostWorkoutAnalysis() {
       );
       toast.success("PDF downloaded successfully!");
     } catch (error) {
-      console.error("Error generating PDF:", error);
       toast.error("Failed to generate PDF");
     }
   };
