@@ -7,12 +7,10 @@ export const InfoSection = () => {
   return (
     <section className="scroll-snap-section flex items-center justify-center relative overflow-hidden bg-gradient-to-b from-background to-muted/20">
       <div className="relative z-10 max-w-6xl mx-auto px-6 py-20">
-        <h2 className="text-4xl md:text-5xl font-bold mb-6 text-center text-primary font-mono">
-          AI-Powered Workout Optimization
-        </h2>
+        <h2 className="text-4xl md:text-5xl font-bold mb-6 text-center text-primary font-mono">Workout Optimization</h2>
         <p className="text-xl text-center text-muted-foreground mb-12 max-w-3xl mx-auto">
-          Our advanced statistical analysis engine learns from your performance data 
-          to suggest the optimal weight for every exercise.
+          Our advanced statistical analysis engine learns from your performance data to suggest the optimal weight for
+          every exercise.
         </p>
 
         <div className="grid md:grid-cols-3 gap-8 mt-16">
@@ -22,8 +20,8 @@ export const InfoSection = () => {
             </div>
             <h3 className="text-xl font-bold mb-3 font-mono">Statistical Analysis</h3>
             <p className="text-muted-foreground">
-              Analyzes your workout history using advanced algorithms to identify 
-              patterns and trends in your performance metrics.
+              Analyzes your workout history using advanced algorithms to identify patterns and trends in your
+              performance metrics.
             </p>
           </div>
 
@@ -33,8 +31,8 @@ export const InfoSection = () => {
             </div>
             <h3 className="text-xl font-bold mb-3 font-mono">Smart Recommendations</h3>
             <p className="text-muted-foreground">
-              Predicts your optimal weight based on your strength progression, 
-              recovery patterns, and training consistency.
+              Predicts your optimal weight based on your strength progression, recovery patterns, and training
+              consistency.
             </p>
           </div>
 
@@ -44,8 +42,8 @@ export const InfoSection = () => {
             </div>
             <h3 className="text-xl font-bold mb-3 font-mono">Continuous Learning</h3>
             <p className="text-muted-foreground">
-              The system continuously adapts to your progress, ensuring 
-              recommendations stay accurate as you get stronger.
+              The system continuously adapts to your progress, ensuring recommendations stay accurate as you get
+              stronger.
             </p>
           </div>
         </div>
