@@ -195,7 +195,7 @@ const Auth = () => {
                   <CookiePolicy>
                     <Button 
                       type="submit" 
-                      className="w-full font-mono" 
+                      className="w-full font-mono bg-primary/90 md:bg-primary md:hover:bg-primary/90" 
                       disabled={isLoading}
                     >
                       {isLoading ? (
@@ -256,7 +256,7 @@ const Auth = () => {
                   <CookiePolicy>
                     <Button 
                       type="submit" 
-                      className="w-full font-mono" 
+                      className="w-full font-mono bg-primary/90 md:bg-primary md:hover:bg-primary/90" 
                       disabled={isLoading}
                     >
                       {isLoading ? (
