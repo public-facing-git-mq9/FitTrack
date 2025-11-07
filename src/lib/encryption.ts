@@ -1,19 +1,78 @@
-// AES-256-GCM encryption using Web Crypto API
-// Provides authenticated encryption for sensitive data
+// Multi-layer encryption using Web Crypto API
+// Layer 1: HMAC-based obfuscation with deterministic + ephemeral salts
+// Layer 2: AES-256-GCM authenticated encryption
 
 const ALGORITHM = 'AES-GCM';
 const KEY_LENGTH = 256;
 const IV_LENGTH = 12; // 96 bits recommended for GCM
 const TAG_LENGTH = 128; // 128 bits authentication tag
+const HMAC_ALGORITHM = 'SHA-256';
+const DETERMINISTIC_SALT_KEY = 'lovable-fitness-deterministic-v1';
 
 interface EncryptedData {
   ciphertext: string; // Base64 encoded
   iv: string; // Base64 encoded
   keyId: string; // For key rotation support
+  hmac: string; // HMAC signature for integrity
+  ephemeralSalt: string; // Random salt for this encryption
 }
 
-// Generate a cryptographic key from user's session or device
-async function deriveKey(password: string): Promise<CryptoKey> {
+// Generate deterministic salt from user context (session/device)
+async function getDeterministicSalt(): Promise<string> {
+  const masterKey = await getMasterKey();
+  const userId = await getUserId();
+  
+  // Combine master key + user ID for deterministic salt
+  const saltSource = `${masterKey}-${userId}-${DETERMINISTIC_SALT_KEY}`;
+  const encoder = new TextEncoder();
+  const data = encoder.encode(saltSource);
+  
+  const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+  return arrayBufferToBase64(hashBuffer);
+}
+
+// Get user ID from auth session or generate device-specific ID
+async function getUserId(): Promise<string> {
+  let userId = sessionStorage.getItem('_uid');
+  
+  if (!userId) {
+    // Generate device-specific ID
+    const array = new Uint8Array(16);
+    crypto.getRandomValues(array);
+    userId = Array.from(array, byte => byte.toString(16).padStart(2, '0')).join('');
+    sessionStorage.setItem('_uid', userId);
+  }
+  
+  return userId;
+}
+
+// Generate HMAC key from password and deterministic salt
+async function deriveHmacKey(password: string, deterministicSalt: string): Promise<CryptoKey> {
+  const encoder = new TextEncoder();
+  const keyMaterial = await crypto.subtle.importKey(
+    'raw',
+    encoder.encode(password + deterministicSalt),
+    'PBKDF2',
+    false,
+    ['deriveBits', 'deriveKey']
+  );
+
+  return crypto.subtle.deriveKey(
+    {
+      name: 'PBKDF2',
+      salt: encoder.encode(DETERMINISTIC_SALT_KEY),
+      iterations: 100000,
+      hash: 'SHA-256'
+    },
+    keyMaterial,
+    { name: 'HMAC', hash: HMAC_ALGORITHM, length: 256 },
+    false,
+    ['sign', 'verify']
+  );
+}
+
+// Generate AES encryption key from password and ephemeral salt
+async function deriveAesKey(password: string, ephemeralSalt: string): Promise<CryptoKey> {
   const encoder = new TextEncoder();
   const keyMaterial = await crypto.subtle.importKey(
     'raw',
@@ -23,11 +82,10 @@ async function deriveKey(password: string): Promise<CryptoKey> {
     ['deriveBits', 'deriveKey']
   );
 
-  // Use PBKDF2 to derive a strong key
   return crypto.subtle.deriveKey(
     {
       name: 'PBKDF2',
-      salt: encoder.encode('lovable-fitness-v1'), // Static salt for deterministic key
+      salt: encoder.encode(ephemeralSalt),
       iterations: 100000,
       hash: 'SHA-256'
     },
@@ -56,27 +114,48 @@ async function getMasterKey(): Promise<string> {
 export async function encrypt(plaintext: string): Promise<EncryptedData> {
   try {
     const masterKey = await getMasterKey();
-    const key = await deriveKey(masterKey);
+    const deterministicSalt = await getDeterministicSalt();
     
-    // Generate random IV
+    // Generate ephemeral salt for this encryption
+    const ephemeralSaltArray = crypto.getRandomValues(new Uint8Array(16));
+    const ephemeralSalt = arrayBufferToBase64(ephemeralSaltArray.buffer);
+    
+    // Layer 1: HMAC-based obfuscation
+    const hmacKey = await deriveHmacKey(masterKey, deterministicSalt);
+    const encoder = new TextEncoder();
+    const dataToObfuscate = encoder.encode(plaintext);
+    const hmacSignature = await crypto.subtle.sign('HMAC', hmacKey, dataToObfuscate);
+    
+    // XOR plaintext with HMAC for obfuscation
+    const hmacBytes = new Uint8Array(hmacSignature);
+    const obfuscatedData = new Uint8Array(dataToObfuscate.length);
+    for (let i = 0; i < dataToObfuscate.length; i++) {
+      obfuscatedData[i] = dataToObfuscate[i] ^ hmacBytes[i % hmacBytes.length];
+    }
+    
+    // Layer 2: AES-256-GCM encryption
+    const aesKey = await deriveAesKey(masterKey, ephemeralSalt);
     const iv = crypto.getRandomValues(new Uint8Array(IV_LENGTH));
     
-    // Encrypt
-    const encoder = new TextEncoder();
     const ciphertext = await crypto.subtle.encrypt(
       {
         name: ALGORITHM,
         iv: iv,
         tagLength: TAG_LENGTH
       },
-      key,
-      encoder.encode(plaintext)
+      aesKey,
+      obfuscatedData
     );
+
+    // Generate HMAC of final ciphertext for integrity
+    const finalHmac = await crypto.subtle.sign('HMAC', hmacKey, new Uint8Array(ciphertext));
 
     return {
       ciphertext: arrayBufferToBase64(ciphertext),
       iv: arrayBufferToBase64(iv.buffer),
-      keyId: 'v1' // For future key rotation
+      keyId: 'v2-hmac', // Updated version with HMAC
+      hmac: arrayBufferToBase64(finalHmac),
+      ephemeralSalt: ephemeralSalt
     };
   } catch (error) {
     console.error('Encryption failed:', error);
@@ -84,7 +163,9 @@ export async function encrypt(plaintext: string): Promise<EncryptedData> {
     return {
       ciphertext: btoa(plaintext),
       iv: '',
-      keyId: 'plain'
+      keyId: 'plain',
+      hmac: '',
+      ephemeralSalt: ''
     };
   }
 }
@@ -97,28 +178,88 @@ export async function decrypt(encryptedData: EncryptedData): Promise<string> {
     }
 
     const masterKey = await getMasterKey();
-    const key = await deriveKey(masterKey);
+    const deterministicSalt = await getDeterministicSalt();
     
+    // Handle legacy v1 encryption (without HMAC)
+    if (encryptedData.keyId === 'v1' || !encryptedData.hmac) {
+      const aesKey = await deriveAesKey(masterKey, 'lovable-fitness-v1');
+      const ciphertext = base64ToArrayBuffer(encryptedData.ciphertext);
+      const iv = base64ToArrayBuffer(encryptedData.iv);
+      
+      const plaintext = await crypto.subtle.decrypt(
+        {
+          name: ALGORITHM,
+          iv: iv,
+          tagLength: TAG_LENGTH
+        },
+        aesKey,
+        ciphertext
+      );
+
+      const decoder = new TextDecoder();
+      return decoder.decode(plaintext);
+    }
+    
+    // v2-hmac decryption
+    const hmacKey = await deriveHmacKey(masterKey, deterministicSalt);
+    
+    // Verify HMAC integrity
     const ciphertext = base64ToArrayBuffer(encryptedData.ciphertext);
+    const storedHmac = base64ToArrayBuffer(encryptedData.hmac);
+    const computedHmac = await crypto.subtle.sign('HMAC', hmacKey, new Uint8Array(ciphertext));
+    
+    // Constant-time HMAC comparison
+    const hmacValid = constantTimeCompare(
+      new Uint8Array(storedHmac),
+      new Uint8Array(computedHmac)
+    );
+    
+    if (!hmacValid) {
+      throw new Error('HMAC verification failed - data may be tampered');
+    }
+    
+    // Layer 2: AES-256-GCM decryption
+    const aesKey = await deriveAesKey(masterKey, encryptedData.ephemeralSalt);
     const iv = base64ToArrayBuffer(encryptedData.iv);
     
-    const plaintext = await crypto.subtle.decrypt(
+    const obfuscatedData = await crypto.subtle.decrypt(
       {
         name: ALGORITHM,
         iv: iv,
         tagLength: TAG_LENGTH
       },
-      key,
+      aesKey,
       ciphertext
     );
+    
+    // Layer 1: HMAC-based deobfuscation
+    const obfuscatedBytes = new Uint8Array(obfuscatedData);
+    const hmacSignature = await crypto.subtle.sign('HMAC', hmacKey, obfuscatedBytes);
+    const hmacBytes = new Uint8Array(hmacSignature);
+    
+    const deobfuscatedData = new Uint8Array(obfuscatedBytes.length);
+    for (let i = 0; i < obfuscatedBytes.length; i++) {
+      deobfuscatedData[i] = obfuscatedBytes[i] ^ hmacBytes[i % hmacBytes.length];
+    }
 
     const decoder = new TextDecoder();
-    return decoder.decode(plaintext);
+    return decoder.decode(deobfuscatedData);
   } catch (error) {
     console.error('Decryption failed:', error);
     // Return empty string on decryption failure
     return '';
   }
+}
+
+// Constant-time comparison to prevent timing attacks
+function constantTimeCompare(a: Uint8Array, b: Uint8Array): boolean {
+  if (a.length !== b.length) return false;
+  
+  let result = 0;
+  for (let i = 0; i < a.length; i++) {
+    result |= a[i] ^ b[i];
+  }
+  return result === 0;
 }
 
 // Encrypt an entire object
