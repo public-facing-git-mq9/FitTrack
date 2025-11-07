@@ -11,6 +11,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { useEffect } from "react";
 import { ArrowLeft } from "lucide-react";
+import { encrypt, encryptUserId } from "@/lib/encryption";
 
 export default function WorkoutType() {
   const navigate = useNavigate();
@@ -43,11 +44,17 @@ export default function WorkoutType() {
         return;
       }
 
+      // Encrypt workout type
+      const encryptedWorkoutType = await encrypt(data.workoutType);
+      const encryptedUserId = await encryptUserId(user.id);
+
       const { data: session, error } = await supabase
         .from("workout_sessions")
         .insert({
           user_id: user.id,
           workout_type: data.workoutType,
+          encrypted_workout_type: JSON.stringify(encryptedWorkoutType),
+          encrypted_user_id: JSON.stringify(encryptedUserId),
         })
         .select()
         .single();

@@ -415,6 +415,7 @@ export type Database = {
           encrypted_exercise_name: string | null
           encrypted_rpe: string | null
           encrypted_weight: string | null
+          encrypted_workout_type: Json | null
           encryption_key_id: string | null
           id: string
           reps: number
@@ -425,6 +426,7 @@ export type Database = {
           encrypted_exercise_name?: string | null
           encrypted_rpe?: string | null
           encrypted_weight?: string | null
+          encrypted_workout_type?: Json | null
           encryption_key_id?: string | null
           id?: string
           reps: number
@@ -435,6 +437,7 @@ export type Database = {
           encrypted_exercise_name?: string | null
           encrypted_rpe?: string | null
           encrypted_weight?: string | null
+          encrypted_workout_type?: Json | null
           encryption_key_id?: string | null
           id?: string
           reps?: number
@@ -479,6 +482,7 @@ export type Database = {
         Row: {
           completed: boolean
           encrypted_user_id: string | null
+          encrypted_workout_type: Json | null
           id: string
           user_id: string
           workout_type: string
@@ -486,6 +490,7 @@ export type Database = {
         Insert: {
           completed?: boolean
           encrypted_user_id?: string | null
+          encrypted_workout_type?: Json | null
           id?: string
           user_id: string
           workout_type: string
@@ -493,6 +498,7 @@ export type Database = {
         Update: {
           completed?: boolean
           encrypted_user_id?: string | null
+          encrypted_workout_type?: Json | null
           id?: string
           user_id?: string
           workout_type?: string

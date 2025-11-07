@@ -184,6 +184,9 @@ export default function WorkoutLog() {
         });
         setEditingLog(null);
       } else {
+        // Encrypt workout type for the log
+        const encryptedWorkoutType = workoutType ? await encrypt(workoutType) : null;
+        
         // Insert new log - only encrypted data
         const { error } = await supabase
           .from("workout_logs")
@@ -194,6 +197,7 @@ export default function WorkoutLog() {
             encrypted_exercise_name: JSON.stringify(encryptedExerciseName),
             encrypted_weight: JSON.stringify(encryptedWeight),
             encrypted_rpe: JSON.stringify(encryptedRpe),
+            encrypted_workout_type: encryptedWorkoutType ? JSON.stringify(encryptedWorkoutType) : null,
             encryption_key_id: "v2-hmac",
           });
 
