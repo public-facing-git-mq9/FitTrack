@@ -43,14 +43,18 @@ export default function WorkoutDashboard() {
 
   const fetchPredictions = async () => {
     try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+
       const { data, error } = await supabase
         .from("workout_predictions")
         .select(`
           exercise_name,
           predicted_1rm,
           session_id,
-          workout_sessions!inner(encrypted_workout_type, workout_type)
-        `);
+          workout_sessions!inner(encrypted_workout_type, workout_type, encrypted_user_id)
+        `)
+        .eq('workout_sessions.user_id', user.id);
 
       if (error) throw error;
 

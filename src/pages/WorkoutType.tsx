@@ -12,6 +12,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useEffect } from "react";
 import { ArrowLeft } from "lucide-react";
 import { encrypt } from "@/lib/encryption";
+import { obfuscate } from "@/lib/obfuscation";
 
 export default function WorkoutType() {
   const navigate = useNavigate();
@@ -44,14 +45,16 @@ export default function WorkoutType() {
         return;
       }
 
-      // Encrypt workout type for storage
+      // Encrypt workout type and obfuscate user_id
       const encryptedWorkoutType = await encrypt(data.workoutType);
+      const obfuscatedUserId = obfuscate(user.id);
 
       const { data: session, error } = await supabase
         .from("workout_sessions")
         .insert({
-          user_id: user.id, // Keep user_id as plain UUID (foreign key)
-          workout_type: data.workoutType, // Store plaintext for queries
+          user_id: user.id, // Plain UUID for foreign key/RLS (never displayed)
+          encrypted_user_id: obfuscatedUserId, // Obfuscated version for display
+          workout_type: data.workoutType, // Plaintext for queries
           encrypted_workout_type: JSON.stringify(encryptedWorkoutType), // Encrypted version
         })
         .select()

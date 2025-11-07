@@ -14,7 +14,8 @@ import { useEffect, useState } from "react";
 import { ArrowLeft, Trash2, Edit2 } from "lucide-react";
 import { calculateSessionPredictions } from "@/lib/oneRepMaxCalculations";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
-import { encrypt, decrypt, encryptUserId } from "@/lib/encryption";
+import { encrypt, decrypt } from "@/lib/encryption";
+import { obfuscate } from "@/lib/obfuscation";
 
 interface WorkoutLog {
   id: string;
@@ -208,10 +209,12 @@ export default function WorkoutLog() {
           const { data: { user } } = await supabase.auth.getUser();
           if (user) {
             const encryptedName = await encrypt(data.exerciseName);
+            const obfuscatedUserId = obfuscate(user.id);
             
             await supabase.from("workout_exercises").insert({
-              user_id: user.id, // Keep user_id as plain UUID (foreign key)
-              name: data.exerciseName, // Store plaintext for queries
+              user_id: user.id, // Plain UUID for foreign key/RLS (never displayed)
+              encrypted_user_id: obfuscatedUserId, // Obfuscated version for display
+              name: data.exerciseName, // Plaintext for queries
               encrypted_name: JSON.stringify(encryptedName), // Encrypted version
               category: workoutType,
             });
@@ -308,17 +311,17 @@ export default function WorkoutLog() {
         });
       }
 
-      // Get current user and encrypt user_id
+      // Get current user and obfuscate user_id
       const { data: { user } } = await supabase.auth.getUser();
       if (user) {
-        const encryptedUserId = await encryptUserId(user.id);
+        const obfuscatedUserId = obfuscate(user.id);
         
-        // Mark session as complete with encrypted user_id
+        // Mark session as complete with obfuscated user_id
         await supabase
           .from("workout_sessions")
           .update({ 
             completed: true,
-            encrypted_user_id: JSON.stringify(encryptedUserId)
+            encrypted_user_id: obfuscatedUserId
           })
           .eq("id", sessionId);
       }
