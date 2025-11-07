@@ -124,10 +124,12 @@ export async function encrypt(plaintext: string): Promise<EncryptedData> {
     const hmacKey = await deriveHmacKey(masterKey, deterministicSalt);
     const encoder = new TextEncoder();
     const dataToObfuscate = encoder.encode(plaintext);
-    const hmacSignature = await crypto.subtle.sign('HMAC', hmacKey, dataToObfuscate);
     
-    // XOR plaintext with HMAC for obfuscation
-    const hmacBytes = new Uint8Array(hmacSignature);
+    // Generate deterministic keystream from HMAC of deterministic salt
+    const keystream = await crypto.subtle.sign('HMAC', hmacKey, encoder.encode(deterministicSalt));
+    const hmacBytes = new Uint8Array(keystream);
+    
+    // XOR plaintext with HMAC keystream for obfuscation
     const obfuscatedData = new Uint8Array(dataToObfuscate.length);
     for (let i = 0; i < dataToObfuscate.length; i++) {
       obfuscatedData[i] = dataToObfuscate[i] ^ hmacBytes[i % hmacBytes.length];
@@ -234,9 +236,13 @@ export async function decrypt(encryptedData: EncryptedData): Promise<string> {
     
     // Layer 1: HMAC-based deobfuscation
     const obfuscatedBytes = new Uint8Array(obfuscatedData);
-    const hmacSignature = await crypto.subtle.sign('HMAC', hmacKey, obfuscatedBytes);
-    const hmacBytes = new Uint8Array(hmacSignature);
     
+    // Generate same deterministic keystream from HMAC of deterministic salt
+    const encoder = new TextEncoder();
+    const keystream = await crypto.subtle.sign('HMAC', hmacKey, encoder.encode(deterministicSalt));
+    const hmacBytes = new Uint8Array(keystream);
+    
+    // XOR obfuscated data with HMAC keystream to recover plaintext
     const deobfuscatedData = new Uint8Array(obfuscatedBytes.length);
     for (let i = 0; i < obfuscatedBytes.length; i++) {
       deobfuscatedData[i] = obfuscatedBytes[i] ^ hmacBytes[i % hmacBytes.length];
