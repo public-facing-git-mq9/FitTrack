@@ -53,7 +53,6 @@ export default function WorkoutDashboard() {
         .select(`
           encrypted_exercise_name,
           encrypted_predicted_1rm,
-          encrypted_session_id,
           encrypted_formula_weights,
           workout_sessions!inner(encrypted_workout_type, workout_type, encrypted_user_id)
         `)

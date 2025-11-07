@@ -459,7 +459,6 @@ export type Database = {
           encrypted_exercise_name: Json | null
           encrypted_formula_weights: Json | null
           encrypted_predicted_1rm: Json | null
-          encrypted_session_id: Json | null
           encryption_key_id: string | null
           id: string
           session_id: string
@@ -468,7 +467,6 @@ export type Database = {
           encrypted_exercise_name?: Json | null
           encrypted_formula_weights?: Json | null
           encrypted_predicted_1rm?: Json | null
-          encrypted_session_id?: Json | null
           encryption_key_id?: string | null
           id?: string
           session_id: string
@@ -477,7 +475,6 @@ export type Database = {
           encrypted_exercise_name?: Json | null
           encrypted_formula_weights?: Json | null
           encrypted_predicted_1rm?: Json | null
-          encrypted_session_id?: Json | null
           encryption_key_id?: string | null
           id?: string
           session_id?: string
