@@ -54,36 +54,46 @@ export default function WorkoutDashboard() {
 
       if (error) throw error;
 
+      console.log("Raw prediction data:", data);
+
       // Transform and decrypt predictions
-      const transformedPredictions: PredictedMax[] = await Promise.all(
-        (data || []).map(async (item: any) => {
-          let workoutType = item.workout_sessions.workout_type;
+      const transformedPredictions: PredictedMax[] = [];
+      
+      for (const item of (data || []) as any[]) {
+        try {
+          let workoutType = item.workout_sessions?.workout_type || "Unknown";
           
           // Try to decrypt if encrypted_workout_type exists
-          if (item.workout_sessions.encrypted_workout_type) {
+          if (item.workout_sessions?.encrypted_workout_type) {
             try {
-              const encryptedData = typeof item.workout_sessions.encrypted_workout_type === 'string'
-                ? JSON.parse(item.workout_sessions.encrypted_workout_type)
-                : item.workout_sessions.encrypted_workout_type;
+              const encryptedData = item.workout_sessions.encrypted_workout_type;
+              console.log("Attempting to decrypt workout type:", encryptedData);
               const decrypted = await decrypt(encryptedData);
+              console.log("Decrypted workout type:", decrypted);
               if (decrypted) workoutType = decrypted;
             } catch (decryptError) {
-              console.error("Failed to decrypt workout type:", decryptError);
+              console.error("Failed to decrypt workout type:", decryptError, item.workout_sessions?.encrypted_workout_type);
+              // Fall back to plaintext workout_type
             }
           }
 
-          return {
+          transformedPredictions.push({
             exercise_name: item.exercise_name,
             predicted_1rm: item.predicted_1rm,
             workout_type: workoutType
-          };
-        })
-      );
+          });
+        } catch (itemError) {
+          console.error("Failed to process prediction item:", itemError, item);
+        }
+      }
+
+      console.log("Transformed predictions:", transformedPredictions);
 
       setPredictions(transformedPredictions);
 
       // Get unique workout types
       const types = Array.from(new Set(transformedPredictions.map(p => p.workout_type)));
+      console.log("Workout types:", types);
       setWorkoutTypes(types);
       if (types.length > 0) {
         setSelectedType(types[0]);
