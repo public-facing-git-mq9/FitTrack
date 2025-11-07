@@ -14,7 +14,7 @@ import { useEffect, useState } from "react";
 import { ArrowLeft, Trash2, Edit2 } from "lucide-react";
 import { calculateSessionPredictions } from "@/lib/oneRepMaxCalculations";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
-import { encrypt } from "@/lib/encryption";
+import { encrypt, decrypt, encryptUserId } from "@/lib/encryption";
 
 interface WorkoutLog {
   id: string;
@@ -101,7 +101,38 @@ export default function WorkoutLog() {
         .eq("session_id", sessionId);
 
       if (error) throw error;
-      setLogs(data || []);
+      
+      // Decrypt the encrypted fields for display
+      const decryptedLogs = await Promise.all((data || []).map(async (log) => {
+        try {
+          const exerciseName = log.encrypted_exercise_name 
+            ? await decrypt(JSON.parse(log.encrypted_exercise_name))
+            : "Unknown";
+          const weight = log.encrypted_weight
+            ? await decrypt(JSON.parse(log.encrypted_weight))
+            : "0";
+          const rpe = log.encrypted_rpe
+            ? await decrypt(JSON.parse(log.encrypted_rpe))
+            : "70%";
+          
+          return {
+            ...log,
+            exercise_name: exerciseName,
+            weight: parseFloat(weight),
+            rpe: rpe,
+          };
+        } catch (decryptError) {
+          console.error("Decryption error for log:", log.id, decryptError);
+          return {
+            ...log,
+            exercise_name: "Unknown",
+            weight: 0,
+            rpe: "70%",
+          };
+        }
+      }));
+      
+      setLogs(decryptedLogs);
     } catch (error) {
       toast({
         title: "Error",
@@ -132,18 +163,16 @@ export default function WorkoutLog() {
       const encryptedRpe = await encrypt(data.rpe);
 
       if (editingLog) {
-        // Update existing log
+        // Update existing log - only encrypted data
         const { error } = await supabase
           .from("workout_logs")
           .update({
-            exercise_name: data.exerciseName,
             sets: parseInt(data.sets),
             reps: parseInt(data.reps),
-            rpe: data.rpe,
-            weight: parseFloat(data.weight),
             encrypted_exercise_name: JSON.stringify(encryptedExerciseName),
             encrypted_weight: JSON.stringify(encryptedWeight),
             encrypted_rpe: JSON.stringify(encryptedRpe),
+            encryption_key_id: "v2-hmac",
           })
           .eq("id", editingLog.id);
 
@@ -155,30 +184,33 @@ export default function WorkoutLog() {
         });
         setEditingLog(null);
       } else {
-        // Insert new log
+        // Insert new log - only encrypted data
         const { error } = await supabase
           .from("workout_logs")
           .insert({
             session_id: sessionId,
-            exercise_name: data.exerciseName,
             sets: parseInt(data.sets),
             reps: parseInt(data.reps),
-            rpe: data.rpe,
-            weight: parseFloat(data.weight),
             encrypted_exercise_name: JSON.stringify(encryptedExerciseName),
             encrypted_weight: JSON.stringify(encryptedWeight),
             encrypted_rpe: JSON.stringify(encryptedRpe),
+            encryption_key_id: "v2-hmac",
           });
 
         if (error) throw error;
 
-        // Add exercise to user's exercise list if not already there
+        // Add exercise to user's exercise list with encrypted data
         if (!exercises.includes(data.exerciseName) && workoutType) {
           const { data: { user } } = await supabase.auth.getUser();
           if (user) {
+            const encryptedUserId = await encryptUserId(user.id);
+            const encryptedName = await encrypt(data.exerciseName);
+            
             await supabase.from("workout_exercises").insert({
               user_id: user.id,
+              encrypted_user_id: JSON.stringify(encryptedUserId),
               name: data.exerciseName,
+              encrypted_name: JSON.stringify(encryptedName),
               category: workoutType,
             });
           }
@@ -274,11 +306,20 @@ export default function WorkoutLog() {
         });
       }
 
-      // Mark session as complete
-      await supabase
-        .from("workout_sessions")
-        .update({ completed: true })
-        .eq("id", sessionId);
+      // Get current user and encrypt user_id
+      const { data: { user } } = await supabase.auth.getUser();
+      if (user) {
+        const encryptedUserId = await encryptUserId(user.id);
+        
+        // Mark session as complete with encrypted user_id
+        await supabase
+          .from("workout_sessions")
+          .update({ 
+            completed: true,
+            encrypted_user_id: JSON.stringify(encryptedUserId)
+          })
+          .eq("id", sessionId);
+      }
 
       // Navigate to analysis page
       toast({

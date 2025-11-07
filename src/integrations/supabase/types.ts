@@ -386,18 +386,24 @@ export type Database = {
       workout_exercises: {
         Row: {
           category: string
+          encrypted_name: string | null
+          encrypted_user_id: string | null
           id: string
           name: string
           user_id: string
         }
         Insert: {
           category: string
+          encrypted_name?: string | null
+          encrypted_user_id?: string | null
           id?: string
           name: string
           user_id: string
         }
         Update: {
           category?: string
+          encrypted_name?: string | null
+          encrypted_user_id?: string | null
           id?: string
           name?: string
           user_id?: string
@@ -410,39 +416,30 @@ export type Database = {
           encrypted_rpe: string | null
           encrypted_weight: string | null
           encryption_key_id: string | null
-          exercise_name: string
           id: string
           reps: number
-          rpe: string
           session_id: string
           sets: number
-          weight: number
         }
         Insert: {
           encrypted_exercise_name?: string | null
           encrypted_rpe?: string | null
           encrypted_weight?: string | null
           encryption_key_id?: string | null
-          exercise_name: string
           id?: string
           reps: number
-          rpe: string
           session_id: string
           sets: number
-          weight: number
         }
         Update: {
           encrypted_exercise_name?: string | null
           encrypted_rpe?: string | null
           encrypted_weight?: string | null
           encryption_key_id?: string | null
-          exercise_name?: string
           id?: string
           reps?: number
-          rpe?: string
           session_id?: string
           sets?: number
-          weight?: number
         }
         Relationships: [
           {
@@ -481,18 +478,21 @@ export type Database = {
       workout_sessions: {
         Row: {
           completed: boolean
+          encrypted_user_id: string | null
           id: string
           user_id: string
           workout_type: string
         }
         Insert: {
           completed?: boolean
+          encrypted_user_id?: string | null
           id?: string
           user_id: string
           workout_type: string
         }
         Update: {
           completed?: boolean
+          encrypted_user_id?: string | null
           id?: string
           user_id?: string
           workout_type?: string

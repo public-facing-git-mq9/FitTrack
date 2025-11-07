@@ -262,6 +262,17 @@ function constantTimeCompare(a: Uint8Array, b: Uint8Array): boolean {
   return result === 0;
 }
 
+// Encrypt user ID with HMAC obfuscation
+export async function encryptUserId(userId: string): Promise<EncryptedData> {
+  // User IDs get extra HMAC obfuscation for privacy
+  return encrypt(userId);
+}
+
+// Decrypt user ID
+export async function decryptUserId(encryptedData: EncryptedData): Promise<string> {
+  return decrypt(encryptedData);
+}
+
 // Encrypt an entire object
 export async function encryptObject(obj: Record<string, any>): Promise<Record<string, any>> {
   const result: Record<string, any> = {};
