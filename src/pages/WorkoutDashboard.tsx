@@ -46,6 +46,8 @@ export default function WorkoutDashboard() {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return;
 
+      console.log("Fetching predictions for user:", user.id);
+
       const { data, error } = await supabase
         .from("workout_predictions")
         .select(`
@@ -56,7 +58,18 @@ export default function WorkoutDashboard() {
         `)
         .eq('workout_sessions.user_id', user.id);
 
-      if (error) throw error;
+      console.log("Query error:", error);
+      console.log("Query data:", data);
+
+      if (error) {
+        console.error("Supabase query error details:", {
+          message: error.message,
+          details: error.details,
+          hint: error.hint,
+          code: error.code
+        });
+        throw error;
+      }
 
       console.log("Raw prediction data:", data);
 
