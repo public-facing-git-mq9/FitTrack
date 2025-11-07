@@ -12,14 +12,13 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useNavigate } from "react-router-dom";
 import { CookiePolicy } from "@/components/CookiePolicy";
 import { Loader2 } from "lucide-react";
+import { useAnonymousTracking } from "@/hooks/useAnonymousTracking";
 
 const Auth = () => {
   const { toast } = useToast();
   const navigate = useNavigate();
   const [isLoading, setIsLoading] = useState(false);
-  const [sessionToken] = useState(() => {
-    return sessionStorage.getItem('_st') || crypto.randomUUID();
-  });
+  const { sessionToken, deviceId } = useAnonymousTracking();
 
   const form = useForm<AuthFormData>({
     resolver: zodResolver(authSchema),
@@ -42,6 +41,7 @@ const Auth = () => {
           sessionToken,
           email,
           userAgent,
+          deviceId,
         },
       });
 

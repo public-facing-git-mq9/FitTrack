@@ -10,6 +10,7 @@ interface FraudCheckRequest {
   sessionToken: string;
   email: string;
   userAgent: string;
+  deviceId?: string;
 }
 
 serve(async (req) => {
@@ -27,7 +28,7 @@ serve(async (req) => {
       );
     }
 
-    const { sessionToken, email, userAgent }: FraudCheckRequest = await req.json();
+    const { sessionToken, email, userAgent, deviceId }: FraudCheckRequest = await req.json();
 
     // Get IP address from request
     const ipAddress = req.headers.get('x-forwarded-for')?.split(',')[0] || 
@@ -58,72 +59,107 @@ serve(async (req) => {
       );
     }
 
-    // Check recent attempts for this session
-    const { data: recentAttempts, error: attemptsError } = await supabase
-      .from('auth_attempts')
-      .select('*')
-      .eq('session_token', sessionToken)
-      .gte('created_at', new Date(Date.now() - 5 * 60 * 1000).toISOString())
-      .order('created_at', { ascending: false });
-
-    const attemptCount = recentAttempts?.length || 0;
-    let fraudTriggered = false;
     let fraudScore = 0;
-    let latitude = null;
-    let longitude = null;
+    let fraudTriggered = false;
+    let fraudOccurrence: any[] = [];
 
-    // If 3 or more attempts in the same session, trigger fraud analysis (allows 2 attempts before triggering)
-    if (attemptCount >= 3) {
-      fraudTriggered = true;
-      fraudScore = 50;
+    // Check for rapid device session creation (45 seconds)
+    if (deviceId) {
+      const fortyFiveSecondsAgo = new Date(Date.now() - 45 * 1000).toISOString();
+      const { data: recentDeviceSessions, error: deviceError } = await supabase
+        .from('device_sessions')
+        .select('*')
+        .eq('device_id', deviceId)
+        .gte('created_at', fortyFiveSecondsAgo);
 
-      // Get geolocation data from IP using ipapi.co
-      try {
-        const geoResponse = await fetch(`https://ipapi.co/${ipAddress}/json/`);
-        if (geoResponse.ok) {
+      if (deviceError) {
+        console.error('Error fetching device sessions:', deviceError);
+      }
+
+      // Flag as fraud if creating sessions within 45 seconds
+      if (recentDeviceSessions && recentDeviceSessions.length >= 1) {
+        fraudTriggered = true;
+        fraudScore = 60;
+
+        // Collect comprehensive geolocation data
+        try {
+          const geoResponse = await fetch(`http://ip-api.com/json/${ipAddress}?fields=status,message,country,countryCode,region,regionName,city,zip,lat,lon,timezone,isp,org,as,asname,proxy,hosting`);
           const geoData = await geoResponse.json();
-          latitude = geoData.latitude;
-          longitude = geoData.longitude;
+          
+          if (geoData.status === 'success') {
+            fraudOccurrence.push({
+              timestamp: new Date().toISOString(),
+              reason: 'rapid_session_creation',
+              device_id: deviceId,
+              ip_address: ipAddress,
+              country: geoData.country,
+              country_code: geoData.countryCode,
+              region: geoData.regionName,
+              city: geoData.city,
+              postal: geoData.zip,
+              latitude: geoData.lat,
+              longitude: geoData.lon,
+              timezone: geoData.timezone,
+              isp: geoData.isp,
+              org: geoData.org,
+              asn: geoData.as,
+              asn_name: geoData.asname,
+              is_proxy: geoData.proxy || false,
+              is_hosting: geoData.hosting || false,
+              user_agent: userAgent,
+              session_count: recentDeviceSessions.length + 1,
+              time_since_last_session_seconds: recentDeviceSessions.length > 0 
+                ? (Date.now() - new Date(recentDeviceSessions[0].created_at).getTime()) / 1000 
+                : null
+            });
 
-          // Increase fraud score if using VPN/proxy
-          if (geoData.org?.toLowerCase().includes('vpn') || 
-              geoData.org?.toLowerCase().includes('proxy')) {
-            fraudScore += 30;
+            // Increase fraud score for VPN/proxy/hosting
+            if (geoData.proxy || geoData.hosting) {
+              fraudScore += 30;
+            }
           }
+        } catch (geoError) {
+          console.error('Geolocation error:', geoError);
+          fraudOccurrence.push({
+            timestamp: new Date().toISOString(),
+            reason: 'rapid_session_creation',
+            device_id: deviceId,
+            ip_address: ipAddress,
+            geolocation_error: String(geoError),
+            user_agent: userAgent,
+            session_count: recentDeviceSessions.length + 1
+          });
         }
-      } catch (geoError) {
-        // Geolocation lookup failed silently
       }
 
-      // Check for suspicious patterns
-      if (recentAttempts) {
-        const uniqueEmails = new Set(recentAttempts.map(a => a.email));
-        if (uniqueEmails.size > 2) {
-          fraudScore += 20; // Multiple email attempts
-        }
-      }
+      // Record this device session
+      await supabase.from('device_sessions').insert({
+        device_id: deviceId,
+        session_token: sessionToken,
+        ip_address: ipAddress,
+        user_agent: userAgent
+      });
     }
 
     // Extract OS info from user agent
     const osInfo = extractOS(userAgent);
 
-    // Store the auth attempt with fraud analysis
+    // Store the auth attempt with fraud occurrence data
     const { error: insertError } = await supabase
       .from('auth_attempts')
       .insert({
         session_token: sessionToken,
-        attempt_type: 'signin',
         email: email,
         user_agent: userAgent,
-        os_info: osInfo,
+        operating_system: osInfo,
         ip_address: ipAddress,
-        latitude: latitude,
-        longitude: longitude,
         fraud_score: fraudScore,
         fraud_triggered: fraudTriggered,
+        fraud_occurrence: fraudTriggered ? fraudOccurrence : []
       });
 
     if (insertError) {
+      console.error('Error inserting auth attempt:', insertError);
       throw insertError;
     }
 
@@ -132,10 +168,12 @@ serve(async (req) => {
         success: true,
         fraudTriggered,
         fraudScore,
-        attemptCount: attemptCount + 1,
+        fraudOccurrence: fraudTriggered ? fraudOccurrence : [],
         ipAddress,
         osInfo,
-        ...(fraudTriggered && { latitude, longitude }),
+        message: fraudTriggered 
+          ? 'Suspicious activity detected - rapid session creation' 
+          : 'Authentication check passed'
       }),
       {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
