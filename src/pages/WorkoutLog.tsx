@@ -207,14 +207,12 @@ export default function WorkoutLog() {
         if (!exercises.includes(data.exerciseName) && workoutType) {
           const { data: { user } } = await supabase.auth.getUser();
           if (user) {
-            const encryptedUserId = await encryptUserId(user.id);
             const encryptedName = await encrypt(data.exerciseName);
             
             await supabase.from("workout_exercises").insert({
-              user_id: user.id,
-              encrypted_user_id: JSON.stringify(encryptedUserId),
-              name: data.exerciseName,
-              encrypted_name: JSON.stringify(encryptedName),
+              user_id: user.id, // Keep user_id as plain UUID (foreign key)
+              name: data.exerciseName, // Store plaintext for queries
+              encrypted_name: JSON.stringify(encryptedName), // Encrypted version
               category: workoutType,
             });
           }
