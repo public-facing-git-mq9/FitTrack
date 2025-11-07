@@ -29,6 +29,7 @@ export default function WorkoutDashboard() {
   const [predictions, setPredictions] = useState<PredictedMax[]>([]);
   const [workoutTypes, setWorkoutTypes] = useState<string[]>([]);
   const [selectedType, setSelectedType] = useState<string>("");
+  const [showMaxes, setShowMaxes] = useState(false);
   
   // Automatically migrate old encrypted data on dashboard load
   useEncryptionMigration();
@@ -113,10 +114,21 @@ export default function WorkoutDashboard() {
             <h1 className="text-4xl font-bold font-mono mb-2">Workout Dashboard</h1>
             <p className="text-muted-foreground">Track your fitness journey</p>
           </div>
-          <Button onClick={() => navigate("/workout/type")} size="lg" className="gap-2">
-            <Plus className="w-5 h-5" />
-            New
-          </Button>
+          <div className="flex flex-col gap-2">
+            <Button onClick={() => navigate("/workout/type")} size="lg" className="gap-2">
+              <Plus className="w-5 h-5" />
+              New
+            </Button>
+            <Button 
+              onClick={() => setShowMaxes(!showMaxes)} 
+              size="lg" 
+              variant="outline"
+              className="gap-2"
+            >
+              <TrendingUp className="w-5 h-5" />
+              My Max
+            </Button>
+          </div>
         </div>
 
         {loading ? (
@@ -166,7 +178,7 @@ export default function WorkoutDashboard() {
               ))}
             </div>
 
-            {predictions.length > 0 && (
+            {showMaxes && predictions.length > 0 && (
               <div className="mt-8">
                 <div className="flex items-center gap-2 mb-4">
                   <TrendingUp className="w-6 h-6 text-primary" />
