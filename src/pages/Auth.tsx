@@ -13,12 +13,14 @@ import { useNavigate } from "react-router-dom";
 import { CookiePolicy } from "@/components/CookiePolicy";
 import { Loader2 } from "lucide-react";
 import { useAnonymousTracking } from "@/hooks/useAnonymousTracking";
+import { useFraudDetection } from "@/hooks/useFraudDetection";
 
 const Auth = () => {
   const { toast } = useToast();
   const navigate = useNavigate();
   const [isLoading, setIsLoading] = useState(false);
   const { sessionToken, deviceId } = useAnonymousTracking();
+  const { checkRapidSessionCreation, clearSessionTracker } = useFraudDetection();
 
   const form = useForm<AuthFormData>({
     resolver: zodResolver(authSchema),
@@ -31,6 +33,9 @@ const Auth = () => {
   const performFraudCheck = async (email: string) => {
     const userAgent = navigator.userAgent;
     
+    // Check for rapid session creation client-side (GDPR compliant)
+    const rapidSessionDetected = checkRapidSessionCreation(deviceId);
+    
     try {
       const { data: { session } } = await supabase.auth.getSession();
       const { data, error } = await supabase.functions.invoke('fraud-detection', {
@@ -42,6 +47,7 @@ const Auth = () => {
           email,
           userAgent,
           deviceId,
+          rapidSessionDetected,
         },
       });
 
@@ -78,6 +84,9 @@ const Auth = () => {
       });
 
       if (error) throw error;
+
+      // Clear session tracker on successful login (GDPR compliant)
+      clearSessionTracker();
 
       toast({
         title: "Welcome back!",
@@ -117,6 +126,9 @@ const Auth = () => {
       });
 
       if (error) throw error;
+
+      // Clear session tracker on successful signup (GDPR compliant)
+      clearSessionTracker();
 
       toast({
         title: "Account created!",

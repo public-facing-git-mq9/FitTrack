@@ -53,33 +53,6 @@ export type Database = {
         }
         Relationships: []
       }
-      device_sessions: {
-        Row: {
-          created_at: string | null
-          device_id: string
-          id: string
-          ip_address: string | null
-          session_token: string
-          user_agent: string | null
-        }
-        Insert: {
-          created_at?: string | null
-          device_id: string
-          id?: string
-          ip_address?: string | null
-          session_token: string
-          user_agent?: string | null
-        }
-        Update: {
-          created_at?: string | null
-          device_id?: string
-          id?: string
-          ip_address?: string | null
-          session_token?: string
-          user_agent?: string | null
-        }
-        Relationships: []
-      }
       workout_exercises: {
         Row: {
           category: string
