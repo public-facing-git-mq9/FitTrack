@@ -75,7 +75,7 @@ export async function encrypt(plaintext: string): Promise<EncryptedData> {
 
     return {
       ciphertext: arrayBufferToBase64(ciphertext),
-      iv: arrayBufferToBase64(iv),
+      iv: arrayBufferToBase64(iv.buffer),
       keyId: 'v1' // For future key rotation
     };
   } catch (error) {

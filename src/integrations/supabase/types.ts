@@ -406,6 +406,10 @@ export type Database = {
       }
       workout_logs: {
         Row: {
+          encrypted_exercise_name: string | null
+          encrypted_rpe: string | null
+          encrypted_weight: string | null
+          encryption_key_id: string | null
           exercise_name: string
           id: string
           reps: number
@@ -415,6 +419,10 @@ export type Database = {
           weight: number
         }
         Insert: {
+          encrypted_exercise_name?: string | null
+          encrypted_rpe?: string | null
+          encrypted_weight?: string | null
+          encryption_key_id?: string | null
           exercise_name: string
           id?: string
           reps: number
@@ -424,6 +432,10 @@ export type Database = {
           weight: number
         }
         Update: {
+          encrypted_exercise_name?: string | null
+          encrypted_rpe?: string | null
+          encrypted_weight?: string | null
+          encryption_key_id?: string | null
           exercise_name?: string
           id?: string
           reps?: number
