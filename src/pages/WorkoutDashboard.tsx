@@ -6,6 +6,7 @@ import { useNavigate } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
+import { useEncryptionMigration } from "@/hooks/useEncryptionMigration";
 
 interface WorkoutSession {
   id: string;
@@ -18,6 +19,9 @@ export default function WorkoutDashboard() {
   const { toast } = useToast();
   const [sessions, setSessions] = useState<WorkoutSession[]>([]);
   const [loading, setLoading] = useState(true);
+  
+  // Automatically migrate old encrypted data on dashboard load
+  useEncryptionMigration();
 
   useEffect(() => {
     checkAuth();

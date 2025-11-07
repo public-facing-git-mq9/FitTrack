@@ -15,9 +15,6 @@ interface EncryptedData {
   keyId: string; // For key rotation support
   'badger-work-s1': string; // HMAC signature for integrity (obfuscated)
   'badger-work-s2': string; // Random salt for this encryption (obfuscated)
-  // Legacy field names for backward compatibility
-  hmac?: string;
-  ephemeralSalt?: string;
 }
 
 // Generate deterministic salt from user context (session/device)
@@ -177,7 +174,7 @@ export async function encrypt(plaintext: string): Promise<EncryptedData> {
 
 export async function decrypt(encryptedData: EncryptedData): Promise<string> {
   try {
-    // Handle plaintext fallback
+    // Handle plaintext fallback (only for error cases)
     if (encryptedData.keyId === 'plain') {
       return atob(encryptedData.ciphertext);
     }
@@ -185,33 +182,12 @@ export async function decrypt(encryptedData: EncryptedData): Promise<string> {
     const masterKey = await getMasterKey();
     const deterministicSalt = await getDeterministicSalt();
     
-    // Handle legacy v1 encryption (without HMAC)
-    if (encryptedData.keyId === 'v1' || (!encryptedData['badger-work-s1'] && !encryptedData.hmac)) {
-      const aesKey = await deriveAesKey(masterKey, 'lovable-fitness-v1');
-      const ciphertext = base64ToArrayBuffer(encryptedData.ciphertext);
-      const iv = base64ToArrayBuffer(encryptedData.iv);
-      
-      const plaintext = await crypto.subtle.decrypt(
-        {
-          name: ALGORITHM,
-          iv: iv,
-          tagLength: TAG_LENGTH
-        },
-        aesKey,
-        ciphertext
-      );
-
-      const decoder = new TextDecoder();
-      return decoder.decode(plaintext);
-    }
-    
-    // v2-hmac / galts-badger-work-obscurer decryption
+    // galts-badger-work-obscurer decryption
     const hmacKey = await deriveHmacKey(masterKey, deterministicSalt);
     
-    // Verify HMAC integrity (support both new and legacy field names)
+    // Verify HMAC integrity
     const ciphertext = base64ToArrayBuffer(encryptedData.ciphertext);
-    const hmacValue = encryptedData['badger-work-s1'] || encryptedData.hmac || '';
-    const storedHmac = base64ToArrayBuffer(hmacValue);
+    const storedHmac = base64ToArrayBuffer(encryptedData['badger-work-s1']);
     const computedHmac = await crypto.subtle.sign('HMAC', hmacKey, new Uint8Array(ciphertext));
     
     // Constant-time HMAC comparison
@@ -224,9 +200,8 @@ export async function decrypt(encryptedData: EncryptedData): Promise<string> {
       throw new Error('HMAC verification failed - data may be tampered');
     }
     
-    // Layer 2: AES-256-GCM decryption (support both new and legacy field names)
-    const ephemeralSaltValue = encryptedData['badger-work-s2'] || encryptedData.ephemeralSalt || '';
-    const aesKey = await deriveAesKey(masterKey, ephemeralSaltValue);
+    // Layer 2: AES-256-GCM decryption
+    const aesKey = await deriveAesKey(masterKey, encryptedData['badger-work-s2']);
     const iv = base64ToArrayBuffer(encryptedData.iv);
     
     const obfuscatedData = await crypto.subtle.decrypt(
