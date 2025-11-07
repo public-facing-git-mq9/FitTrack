@@ -461,10 +461,7 @@ export type Database = {
           encrypted_predicted_1rm: Json | null
           encrypted_session_id: Json | null
           encryption_key_id: string | null
-          exercise_name: string
-          formula_weights: Json
           id: string
-          predicted_1rm: number
           session_id: string
         }
         Insert: {
@@ -473,10 +470,7 @@ export type Database = {
           encrypted_predicted_1rm?: Json | null
           encrypted_session_id?: Json | null
           encryption_key_id?: string | null
-          exercise_name: string
-          formula_weights: Json
           id?: string
-          predicted_1rm: number
           session_id: string
         }
         Update: {
@@ -485,10 +479,7 @@ export type Database = {
           encrypted_predicted_1rm?: Json | null
           encrypted_session_id?: Json | null
           encryption_key_id?: string | null
-          exercise_name?: string
-          formula_weights?: Json
           id?: string
-          predicted_1rm?: number
           session_id?: string
         }
         Relationships: [

@@ -51,9 +51,6 @@ export default function WorkoutDashboard() {
       const { data, error } = await supabase
         .from("workout_predictions")
         .select(`
-          exercise_name,
-          predicted_1rm,
-          session_id,
           encrypted_exercise_name,
           encrypted_predicted_1rm,
           encrypted_session_id,
@@ -83,10 +80,10 @@ export default function WorkoutDashboard() {
       for (const item of (data || []) as any[]) {
         try {
           let workoutType = item.workout_sessions?.workout_type || "Unknown";
-          let exerciseName = item.exercise_name;
-          let predicted1rm = item.predicted_1rm;
+          let exerciseName = "Unknown";
+          let predicted1rm = 0;
           
-          // Try to decrypt encrypted fields
+          // Decrypt encrypted fields (required)
           if (item.encrypted_exercise_name) {
             try {
               const decrypted = await decrypt(item.encrypted_exercise_name);
@@ -105,7 +102,7 @@ export default function WorkoutDashboard() {
             }
           }
           
-          // Try to decrypt if encrypted_workout_type exists
+          // Try to decrypt workout type if encrypted
           if (item.workout_sessions?.encrypted_workout_type) {
             try {
               const encryptedData = item.workout_sessions.encrypted_workout_type;

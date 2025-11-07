@@ -17,7 +17,6 @@ interface WorkoutSession {
 interface Prediction {
   exercise_name: string;
   predicted_1rm: number;
-  formula_weights: any;
   session_id: string;
 }
 
@@ -74,10 +73,10 @@ export default function PostWorkoutAnalysis() {
       // Decrypt predictions
       const decryptedPredictions = await Promise.all(
         (predictions || []).map(async (pred) => {
-          let exerciseName = pred.exercise_name;
-          let predicted1rm = pred.predicted_1rm;
+          let exerciseName = "Unknown";
+          let predicted1rm = 0;
 
-          // Try to decrypt encrypted fields
+          // Decrypt encrypted fields (required)
           if (pred.encrypted_exercise_name && typeof pred.encrypted_exercise_name === 'object') {
             try {
               const decrypted = await decrypt(pred.encrypted_exercise_name as any);
