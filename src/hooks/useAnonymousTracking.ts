@@ -1,24 +1,57 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import { v4 as uuidv4 } from 'uuid';
 import type { Json } from '@/integrations/supabase/types';
-import { obfuscate, deobfuscate } from '@/lib/obfuscation';
+import { encrypt, decrypt } from '@/lib/encryption';
 
 export const useAnonymousTracking = () => {
-  const [anonymousId] = useState(() => {
-    const stored = localStorage.getItem('_aid');
-    if (stored) return deobfuscate(stored);
-    const newId = uuidv4();
-    localStorage.setItem('_aid', obfuscate(newId));
-    return newId;
-  });
+  const [anonymousId, setAnonymousId] = useState<string>('');
+  const [sessionToken, setSessionToken] = useState<string>('');
 
-  const [sessionToken] = useState(() => {
-    const stored = sessionStorage.getItem('_st');
-    if (stored) return deobfuscate(stored);
-    const newToken = uuidv4();
-    sessionStorage.setItem('_st', obfuscate(newToken));
-    return newToken;
-  });
+  useEffect(() => {
+    const initializeIds = async () => {
+      // Initialize anonymous ID
+      const storedAid = localStorage.getItem('_aid');
+      if (storedAid) {
+        try {
+          const parsed = JSON.parse(storedAid);
+          const decrypted = await decrypt(parsed);
+          setAnonymousId(decrypted);
+        } catch {
+          const newId = uuidv4();
+          setAnonymousId(newId);
+          const encrypted = await encrypt(newId);
+          localStorage.setItem('_aid', JSON.stringify(encrypted));
+        }
+      } else {
+        const newId = uuidv4();
+        setAnonymousId(newId);
+        const encrypted = await encrypt(newId);
+        localStorage.setItem('_aid', JSON.stringify(encrypted));
+      }
+
+      // Initialize session token
+      const storedSt = sessionStorage.getItem('_st');
+      if (storedSt) {
+        try {
+          const parsed = JSON.parse(storedSt);
+          const decrypted = await decrypt(parsed);
+          setSessionToken(decrypted);
+        } catch {
+          const newToken = uuidv4();
+          setSessionToken(newToken);
+          const encrypted = await encrypt(newToken);
+          sessionStorage.setItem('_st', JSON.stringify(encrypted));
+        }
+      } else {
+        const newToken = uuidv4();
+        setSessionToken(newToken);
+        const encrypted = await encrypt(newToken);
+        sessionStorage.setItem('_st', JSON.stringify(encrypted));
+      }
+    };
+
+    initializeIds();
+  }, []);
 
   const getDeviceInfo = useCallback((): Json => ({
     windowWidth: window.innerWidth,

@@ -14,6 +14,7 @@ import { useEffect, useState } from "react";
 import { ArrowLeft, Trash2, Edit2 } from "lucide-react";
 import { calculateSessionPredictions } from "@/lib/oneRepMaxCalculations";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { encrypt } from "@/lib/encryption";
 
 interface WorkoutLog {
   id: string;
@@ -125,6 +126,11 @@ export default function WorkoutLog() {
     }
 
     try {
+      // Encrypt sensitive fields
+      const encryptedExerciseName = await encrypt(data.exerciseName);
+      const encryptedWeight = await encrypt(data.weight);
+      const encryptedRpe = await encrypt(data.rpe);
+
       if (editingLog) {
         // Update existing log
         const { error } = await supabase
@@ -135,6 +141,9 @@ export default function WorkoutLog() {
             reps: parseInt(data.reps),
             rpe: data.rpe,
             weight: parseFloat(data.weight),
+            encrypted_exercise_name: JSON.stringify(encryptedExerciseName),
+            encrypted_weight: JSON.stringify(encryptedWeight),
+            encrypted_rpe: JSON.stringify(encryptedRpe),
           })
           .eq("id", editingLog.id);
 
@@ -156,6 +165,9 @@ export default function WorkoutLog() {
             reps: parseInt(data.reps),
             rpe: data.rpe,
             weight: parseFloat(data.weight),
+            encrypted_exercise_name: JSON.stringify(encryptedExerciseName),
+            encrypted_weight: JSON.stringify(encryptedWeight),
+            encrypted_rpe: JSON.stringify(encryptedRpe),
           });
 
         if (error) throw error;
