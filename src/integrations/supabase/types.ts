@@ -456,6 +456,11 @@ export type Database = {
       }
       workout_predictions: {
         Row: {
+          encrypted_exercise_name: Json | null
+          encrypted_formula_weights: Json | null
+          encrypted_predicted_1rm: Json | null
+          encrypted_session_id: Json | null
+          encryption_key_id: string | null
           exercise_name: string
           formula_weights: Json
           id: string
@@ -463,6 +468,11 @@ export type Database = {
           session_id: string
         }
         Insert: {
+          encrypted_exercise_name?: Json | null
+          encrypted_formula_weights?: Json | null
+          encrypted_predicted_1rm?: Json | null
+          encrypted_session_id?: Json | null
+          encryption_key_id?: string | null
           exercise_name: string
           formula_weights: Json
           id?: string
@@ -470,6 +480,11 @@ export type Database = {
           session_id: string
         }
         Update: {
+          encrypted_exercise_name?: Json | null
+          encrypted_formula_weights?: Json | null
+          encrypted_predicted_1rm?: Json | null
+          encrypted_session_id?: Json | null
+          encryption_key_id?: string | null
           exercise_name?: string
           formula_weights?: Json
           id?: string

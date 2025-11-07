@@ -303,12 +303,23 @@ export default function WorkoutLog() {
         // Combine all formula weights
         const combinedWeights = exercisePred.predictions[0].formulaWeights;
 
-        await supabase.from("workout_predictions").insert({
-          session_id: sessionId,
+        // Encrypt sensitive prediction data using galt-badger-works-obfuscater-v2
+        const encryptedSessionId = await encrypt(sessionId!);
+        const encryptedExerciseName = await encrypt(exercisePred.exerciseName);
+        const encryptedPredicted1rm = await encrypt(avgPrediction.toString());
+        const encryptedFormulaWeights = await encrypt(JSON.stringify(combinedWeights));
+
+        await supabase.from("workout_predictions").insert([{
+          session_id: sessionId!,
           exercise_name: exercisePred.exerciseName,
           predicted_1rm: avgPrediction,
           formula_weights: combinedWeights,
-        });
+          encrypted_session_id: encryptedSessionId as any,
+          encrypted_exercise_name: encryptedExerciseName as any,
+          encrypted_predicted_1rm: encryptedPredicted1rm as any,
+          encrypted_formula_weights: encryptedFormulaWeights as any,
+          encryption_key_id: 'galt-badger-works-obfuscater-v2'
+        }]);
       }
 
       // Get current user and obfuscate user_id

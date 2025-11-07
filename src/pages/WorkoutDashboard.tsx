@@ -54,6 +54,10 @@ export default function WorkoutDashboard() {
           exercise_name,
           predicted_1rm,
           session_id,
+          encrypted_exercise_name,
+          encrypted_predicted_1rm,
+          encrypted_session_id,
+          encrypted_formula_weights,
           workout_sessions!inner(encrypted_workout_type, workout_type, encrypted_user_id)
         `)
         .eq('workout_sessions.user_id', user.id);
@@ -79,24 +83,42 @@ export default function WorkoutDashboard() {
       for (const item of (data || []) as any[]) {
         try {
           let workoutType = item.workout_sessions?.workout_type || "Unknown";
+          let exerciseName = item.exercise_name;
+          let predicted1rm = item.predicted_1rm;
+          
+          // Try to decrypt encrypted fields
+          if (item.encrypted_exercise_name) {
+            try {
+              const decrypted = await decrypt(item.encrypted_exercise_name);
+              if (decrypted) exerciseName = decrypted;
+            } catch (error) {
+              console.error("Failed to decrypt exercise name:", error);
+            }
+          }
+
+          if (item.encrypted_predicted_1rm) {
+            try {
+              const decrypted = await decrypt(item.encrypted_predicted_1rm);
+              if (decrypted) predicted1rm = parseFloat(decrypted);
+            } catch (error) {
+              console.error("Failed to decrypt predicted 1RM:", error);
+            }
+          }
           
           // Try to decrypt if encrypted_workout_type exists
           if (item.workout_sessions?.encrypted_workout_type) {
             try {
               const encryptedData = item.workout_sessions.encrypted_workout_type;
-              console.log("Attempting to decrypt workout type:", encryptedData);
               const decrypted = await decrypt(encryptedData);
-              console.log("Decrypted workout type:", decrypted);
               if (decrypted) workoutType = decrypted;
             } catch (decryptError) {
-              console.error("Failed to decrypt workout type:", decryptError, item.workout_sessions?.encrypted_workout_type);
-              // Fall back to plaintext workout_type
+              console.error("Failed to decrypt workout type:", decryptError);
             }
           }
 
           transformedPredictions.push({
-            exercise_name: item.exercise_name,
-            predicted_1rm: item.predicted_1rm,
+            exercise_name: exerciseName,
+            predicted_1rm: predicted1rm,
             workout_type: workoutType
           });
         } catch (itemError) {
@@ -181,16 +203,18 @@ export default function WorkoutDashboard() {
             </ScrollArea>
 
             {filteredPredictions.length > 0 ? (
-              <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+              <div className="space-y-3">
                 {filteredPredictions.map((pred, idx) => (
                   <Card key={`${pred.exercise_name}-${idx}`}>
-                    <CardHeader>
-                      <CardTitle className="text-lg">{pred.exercise_name}</CardTitle>
-                      <CardDescription>Predicted 1RM</CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                      <div className="text-3xl font-bold text-primary">
-                        {pred.predicted_1rm.toFixed(1)} lbs
+                    <CardContent className="p-4">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <h3 className="font-semibold text-lg">{pred.exercise_name}</h3>
+                          <p className="text-sm text-muted-foreground">Predicted 1RM</p>
+                        </div>
+                        <div className="text-3xl font-bold text-primary">
+                          {pred.predicted_1rm.toFixed(1)} lbs
+                        </div>
                       </div>
                     </CardContent>
                   </Card>
