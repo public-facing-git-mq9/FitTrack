@@ -303,31 +303,31 @@ export type Database = {
       }
       workout_logs: {
         Row: {
-          exercise_name: string
+          encrypted_exercise_name: Json | null
+          encrypted_reps: Json | null
+          encrypted_rpe: Json | null
+          encrypted_sets: Json | null
+          encrypted_weight: Json | null
           id: string
-          reps: number
-          rpe: string
           session_id: string
-          sets: number
-          weight: number
         }
         Insert: {
-          exercise_name?: string
+          encrypted_exercise_name?: Json | null
+          encrypted_reps?: Json | null
+          encrypted_rpe?: Json | null
+          encrypted_sets?: Json | null
+          encrypted_weight?: Json | null
           id?: string
-          reps: number
-          rpe?: string
           session_id: string
-          sets: number
-          weight?: number
         }
         Update: {
-          exercise_name?: string
+          encrypted_exercise_name?: Json | null
+          encrypted_reps?: Json | null
+          encrypted_rpe?: Json | null
+          encrypted_sets?: Json | null
+          encrypted_weight?: Json | null
           id?: string
-          reps?: number
-          rpe?: string
           session_id?: string
-          sets?: number
-          weight?: number
         }
         Relationships: [
           {
@@ -341,24 +341,24 @@ export type Database = {
       }
       workout_predictions: {
         Row: {
-          exercise_name: string
-          formula_weights: Json | null
+          encrypted_exercise_name: Json | null
+          encrypted_formula_weights: Json | null
+          encrypted_predicted_1rm: Json | null
           id: string
-          predicted_1rm: number
           session_id: string
         }
         Insert: {
-          exercise_name?: string
-          formula_weights?: Json | null
+          encrypted_exercise_name?: Json | null
+          encrypted_formula_weights?: Json | null
+          encrypted_predicted_1rm?: Json | null
           id?: string
-          predicted_1rm?: number
           session_id: string
         }
         Update: {
-          exercise_name?: string
-          formula_weights?: Json | null
+          encrypted_exercise_name?: Json | null
+          encrypted_formula_weights?: Json | null
+          encrypted_predicted_1rm?: Json | null
           id?: string
-          predicted_1rm?: number
           session_id?: string
         }
         Relationships: [
@@ -375,20 +375,23 @@ export type Database = {
         Row: {
           batch_id: string | null
           completed: boolean
+          encrypted_session_data: Json | null
+          encrypted_workout_type: Json | null
           id: string
-          workout_type: string
         }
         Insert: {
           batch_id?: string | null
           completed?: boolean
+          encrypted_session_data?: Json | null
+          encrypted_workout_type?: Json | null
           id?: string
-          workout_type: string
         }
         Update: {
           batch_id?: string | null
           completed?: boolean
+          encrypted_session_data?: Json | null
+          encrypted_workout_type?: Json | null
           id?: string
-          workout_type?: string
         }
         Relationships: [
           {

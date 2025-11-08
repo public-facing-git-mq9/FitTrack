@@ -15,6 +15,7 @@ import { ArrowLeft, Trash2, Edit2 } from "lucide-react";
 import { calculateSessionPredictions } from "@/lib/oneRepMaxCalculations";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { useBatchManagement } from "@/hooks/useBatchManagement";
+import { encrypt, decrypt } from "@/lib/encryption";
 
 interface WorkoutLog {
   id: string;
@@ -103,7 +104,29 @@ export default function WorkoutLog() {
 
       if (error) throw error;
       
-      setLogs(data || []);
+      // Decrypt logs
+      const decryptedLogs = await Promise.all(
+        (data || []).map(async (log) => {
+          const [exerciseName, sets, reps, rpe, weight] = await Promise.all([
+            decrypt(log.encrypted_exercise_name as any),
+            decrypt(log.encrypted_sets as any),
+            decrypt(log.encrypted_reps as any),
+            decrypt(log.encrypted_rpe as any),
+            decrypt(log.encrypted_weight as any),
+          ]);
+
+          return {
+            id: log.id,
+            exercise_name: exerciseName,
+            sets: parseInt(sets),
+            reps: parseInt(reps),
+            rpe,
+            weight: parseFloat(weight),
+          };
+        })
+      );
+
+      setLogs(decryptedLogs);
     } catch (error) {
       toast({
         title: "Error",
@@ -128,15 +151,24 @@ export default function WorkoutLog() {
     }
 
     try {
+      // Encrypt data
+      const [encryptedExerciseName, encryptedSets, encryptedReps, encryptedWeight, encryptedRpe] = await Promise.all([
+        encrypt(data.exerciseName),
+        encrypt(data.sets),
+        encrypt(data.reps),
+        encrypt(data.weight),
+        encrypt(data.rpe),
+      ]);
+
       if (editingLog) {
         const { error } = await supabase
           .from("workout_logs")
           .update({
-            exercise_name: data.exerciseName,
-            sets: parseInt(data.sets),
-            reps: parseInt(data.reps),
-            weight: parseFloat(data.weight),
-            rpe: data.rpe,
+            encrypted_exercise_name: encryptedExerciseName as any,
+            encrypted_sets: encryptedSets as any,
+            encrypted_reps: encryptedReps as any,
+            encrypted_weight: encryptedWeight as any,
+            encrypted_rpe: encryptedRpe as any,
           })
           .eq("id", editingLog.id);
 
@@ -152,11 +184,11 @@ export default function WorkoutLog() {
           .from("workout_logs")
           .insert({
             session_id: sessionId,
-            exercise_name: data.exerciseName,
-            sets: parseInt(data.sets),
-            reps: parseInt(data.reps),
-            weight: parseFloat(data.weight),
-            rpe: data.rpe,
+            encrypted_exercise_name: encryptedExerciseName as any,
+            encrypted_sets: encryptedSets as any,
+            encrypted_reps: encryptedReps as any,
+            encrypted_weight: encryptedWeight as any,
+            encrypted_rpe: encryptedRpe as any,
           });
 
         if (error) throw error;
@@ -252,11 +284,18 @@ export default function WorkoutLog() {
         // Combine all formula weights
         const combinedWeights = exercisePred.predictions[0].formulaWeights;
 
+        // Encrypt prediction data
+        const [encryptedExerciseName, encryptedPredictedMax, encryptedFormulaWeights] = await Promise.all([
+          encrypt(exercisePred.exerciseName),
+          encrypt(avgPrediction.toString()),
+          encrypt(JSON.stringify(combinedWeights)),
+        ]);
+
         await supabase.from("workout_predictions").insert([{
           session_id: sessionId!,
-          exercise_name: exercisePred.exerciseName,
-          predicted_1rm: avgPrediction,
-          formula_weights: combinedWeights,
+          encrypted_exercise_name: encryptedExerciseName as any,
+          encrypted_predicted_1rm: encryptedPredictedMax as any,
+          encrypted_formula_weights: encryptedFormulaWeights as any,
         }]);
       }
 

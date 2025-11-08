@@ -48,29 +48,56 @@ export default function PostWorkoutAnalysis() {
         .single();
 
       if (sessionError) throw sessionError;
-      setSession(currentSession);
 
-      // Fetch last 4 completed sessions of the same workout type (including current)
-      const { data: sessions, error: sessionsError } = await supabase
+      // Decrypt workout type
+      const workoutType = await decrypt(currentSession.encrypted_workout_type as any);
+      setSession({ id: currentSession.id, workout_type: workoutType });
+
+      // Fetch all completed sessions
+      const { data: allSessions, error: allSessionsError } = await supabase
         .from("workout_sessions")
-        .select("id")
-        .eq("workout_type", currentSession.workout_type)
+        .select("id, encrypted_workout_type")
         .eq("completed", true)
-        .limit(4);
+        .limit(100);
 
-      if (sessionsError) throw sessionsError;
+      if (allSessionsError) throw allSessionsError;
 
-      const sessionIds = sessions.map((s) => s.id);
+      // Decrypt and filter sessions by workout type
+      const matchingSessions = await Promise.all(
+        allSessions.map(async (s) => ({
+          id: s.id,
+          workoutType: await decrypt(s.encrypted_workout_type as any),
+        }))
+      );
+
+      const matchingSessionIds = matchingSessions
+        .filter((s) => s.workoutType === workoutType)
+        .slice(0, 4)
+        .map((s) => s.id);
 
       // Fetch predictions for these sessions
       const { data: predictions, error: predictionsError } = await supabase
         .from("workout_predictions")
         .select("*")
-        .in("session_id", sessionIds);
+        .in("session_id", matchingSessionIds);
 
       if (predictionsError) throw predictionsError;
 
-      const decryptedPredictions = predictions || [];
+      // Decrypt predictions
+      const decryptedPredictions = await Promise.all(
+        (predictions || []).map(async (pred) => {
+          const [exerciseName, predicted1RM] = await Promise.all([
+            decrypt(pred.encrypted_exercise_name as any),
+            decrypt(pred.encrypted_predicted_1rm as any),
+          ]);
+
+          return {
+            exercise_name: exerciseName,
+            predicted_1rm: parseFloat(predicted1RM),
+            session_id: pred.session_id,
+          };
+        })
+      );
 
       // Group predictions by exercise
       const exerciseMap = new Map<string, Prediction[]>();

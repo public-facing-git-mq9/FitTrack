@@ -12,6 +12,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useEffect } from "react";
 import { ArrowLeft } from "lucide-react";
 import { useBatchManagement } from "@/hooks/useBatchManagement";
+import { encrypt } from "@/lib/encryption";
 
 export default function WorkoutType() {
   const navigate = useNavigate();
@@ -44,13 +45,16 @@ export default function WorkoutType() {
     }
 
     try {
+      // Encrypt workout type
+      const encryptedWorkoutType = await encrypt(data.workoutType);
+
       const { data: session, error } = await supabase
         .from("workout_sessions")
-        .insert({
+        .insert([{
           batch_id: currentBatchId,
-          workout_type: data.workoutType,
+          encrypted_workout_type: encryptedWorkoutType as any,
           completed: false
-        })
+        }])
         .select()
         .single();
 
