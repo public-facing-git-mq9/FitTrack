@@ -70,38 +70,7 @@ export default function PostWorkoutAnalysis() {
 
       if (predictionsError) throw predictionsError;
 
-      // Decrypt predictions
-      const decryptedPredictions = await Promise.all(
-        (predictions || []).map(async (pred) => {
-          let exerciseName = "Unknown";
-          let predicted1rm = 0;
-
-          // Decrypt encrypted fields (required)
-          if (pred.encrypted_exercise_name && typeof pred.encrypted_exercise_name === 'object') {
-            try {
-              const decrypted = await decrypt(pred.encrypted_exercise_name as any);
-              if (decrypted) exerciseName = decrypted;
-            } catch (error) {
-              console.error("Failed to decrypt exercise name:", error);
-            }
-          }
-
-          if (pred.encrypted_predicted_1rm && typeof pred.encrypted_predicted_1rm === 'object') {
-            try {
-              const decrypted = await decrypt(pred.encrypted_predicted_1rm as any);
-              if (decrypted) predicted1rm = parseFloat(decrypted);
-            } catch (error) {
-              console.error("Failed to decrypt predicted 1RM:", error);
-            }
-          }
-
-          return {
-            ...pred,
-            exercise_name: exerciseName,
-            predicted_1rm: predicted1rm
-          };
-        })
-      );
+      const decryptedPredictions = predictions || [];
 
       // Group predictions by exercise
       const exerciseMap = new Map<string, Prediction[]>();

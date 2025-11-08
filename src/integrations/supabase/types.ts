@@ -53,6 +53,201 @@ export type Database = {
         }
         Relationships: []
       }
+      deletion_requests: {
+        Row: {
+          created_at: string
+          email: string
+          id: string
+          processed_at: string | null
+          status: string
+        }
+        Insert: {
+          created_at?: string
+          email: string
+          id?: string
+          processed_at?: string | null
+          status?: string
+        }
+        Update: {
+          created_at?: string
+          email?: string
+          id?: string
+          processed_at?: string | null
+          status?: string
+        }
+        Relationships: []
+      }
+      form_completion_tracking: {
+        Row: {
+          anonymous_id: string
+          completed_at: string | null
+          duration_seconds: number | null
+          id: string
+          session_token: string
+          started_at: string
+        }
+        Insert: {
+          anonymous_id: string
+          completed_at?: string | null
+          duration_seconds?: number | null
+          id?: string
+          session_token: string
+          started_at: string
+        }
+        Update: {
+          anonymous_id?: string
+          completed_at?: string | null
+          duration_seconds?: number | null
+          id?: string
+          session_token?: string
+          started_at?: string
+        }
+        Relationships: []
+      }
+      form_interactions: {
+        Row: {
+          anonymous_id: string
+          created_at: string
+          id: string
+          interaction_type: string
+          session_token: string
+        }
+        Insert: {
+          anonymous_id: string
+          created_at?: string
+          id?: string
+          interaction_type: string
+          session_token: string
+        }
+        Update: {
+          anonymous_id?: string
+          created_at?: string
+          id?: string
+          interaction_type?: string
+          session_token?: string
+        }
+        Relationships: []
+      }
+      privacy_policy: {
+        Row: {
+          content: string
+          created_at: string
+          effective_date: string
+          id: string
+          version: number
+        }
+        Insert: {
+          content: string
+          created_at?: string
+          effective_date?: string
+          id?: string
+          version?: number
+        }
+        Update: {
+          content?: string
+          created_at?: string
+          effective_date?: string
+          id?: string
+          version?: number
+        }
+        Relationships: []
+      }
+      section_timings: {
+        Row: {
+          anonymous_id: string
+          created_at: string
+          id: string
+          section_name: string
+          session_token: string
+          time_spent_seconds: number
+        }
+        Insert: {
+          anonymous_id: string
+          created_at?: string
+          id?: string
+          section_name: string
+          session_token: string
+          time_spent_seconds: number
+        }
+        Update: {
+          anonymous_id?: string
+          created_at?: string
+          id?: string
+          section_name?: string
+          session_token?: string
+          time_spent_seconds?: number
+        }
+        Relationships: []
+      }
+      share_click_tracking: {
+        Row: {
+          anonymous_id: string
+          created_at: string
+          id: string
+          session_token: string
+          share_method: string
+        }
+        Insert: {
+          anonymous_id: string
+          created_at?: string
+          id?: string
+          session_token: string
+          share_method: string
+        }
+        Update: {
+          anonymous_id?: string
+          created_at?: string
+          id?: string
+          session_token?: string
+          share_method?: string
+        }
+        Relationships: []
+      }
+      statistics: {
+        Row: {
+          category: string | null
+          confidence_interval_lower: number | null
+          confidence_interval_upper: number | null
+          id: string
+          last_calculated: string
+          mean_value: number | null
+          metadata: Json | null
+          metric_name: string
+          metric_type: string
+          outliers_removed: number | null
+          sample_size: number | null
+          standard_deviation: number | null
+        }
+        Insert: {
+          category?: string | null
+          confidence_interval_lower?: number | null
+          confidence_interval_upper?: number | null
+          id?: string
+          last_calculated?: string
+          mean_value?: number | null
+          metadata?: Json | null
+          metric_name: string
+          metric_type: string
+          outliers_removed?: number | null
+          sample_size?: number | null
+          standard_deviation?: number | null
+        }
+        Update: {
+          category?: string | null
+          confidence_interval_lower?: number | null
+          confidence_interval_upper?: number | null
+          id?: string
+          last_calculated?: string
+          mean_value?: number | null
+          metadata?: Json | null
+          metric_name?: string
+          metric_type?: string
+          outliers_removed?: number | null
+          sample_size?: number | null
+          standard_deviation?: number | null
+        }
+        Relationships: []
+      }
       workout_exercises: {
         Row: {
           category: string

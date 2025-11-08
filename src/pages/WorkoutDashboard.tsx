@@ -6,7 +6,6 @@ import { useNavigate } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
-import { useEncryptionMigration } from "@/hooks/useEncryptionMigration";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { decrypt } from "@/lib/encryption";
 
@@ -23,9 +22,6 @@ export default function WorkoutDashboard() {
   const [predictions, setPredictions] = useState<PredictedMax[]>([]);
   const [workoutTypes, setWorkoutTypes] = useState<string[]>([]);
   const [selectedType, setSelectedType] = useState<string>("");
-  
-  // Automatically migrate old encrypted data on dashboard load
-  useEncryptionMigration();
 
   useEffect(() => {
     checkAuth();
@@ -51,10 +47,9 @@ export default function WorkoutDashboard() {
       const { data, error } = await supabase
         .from("workout_predictions")
         .select(`
-          encrypted_exercise_name,
-          encrypted_predicted_1rm,
-          encrypted_formula_weights,
-          workout_sessions!inner(encrypted_workout_type, workout_type)
+          exercise_name,
+          predicted_1rm,
+          workout_sessions!inner(workout_type)
         `)
         .eq('workout_sessions.user_id', user.id);
 
@@ -73,54 +68,12 @@ export default function WorkoutDashboard() {
 
       console.log("Raw prediction data:", data);
 
-      // Transform and decrypt predictions
-      const transformedPredictions: PredictedMax[] = [];
-      
-      for (const item of (data || []) as any[]) {
-        try {
-          let workoutType = item.workout_sessions?.workout_type || "Unknown";
-          let exerciseName = "Unknown";
-          let predicted1rm = 0;
-          
-          // Decrypt encrypted fields (required)
-          if (item.encrypted_exercise_name) {
-            try {
-              const decrypted = await decrypt(item.encrypted_exercise_name);
-              if (decrypted) exerciseName = decrypted;
-            } catch (error) {
-              console.error("Failed to decrypt exercise name:", error);
-            }
-          }
-
-          if (item.encrypted_predicted_1rm) {
-            try {
-              const decrypted = await decrypt(item.encrypted_predicted_1rm);
-              if (decrypted) predicted1rm = parseFloat(decrypted);
-            } catch (error) {
-              console.error("Failed to decrypt predicted 1RM:", error);
-            }
-          }
-          
-          // Try to decrypt workout type if encrypted
-          if (item.workout_sessions?.encrypted_workout_type) {
-            try {
-              const encryptedData = item.workout_sessions.encrypted_workout_type;
-              const decrypted = await decrypt(encryptedData);
-              if (decrypted) workoutType = decrypted;
-            } catch (decryptError) {
-              console.error("Failed to decrypt workout type:", decryptError);
-            }
-          }
-
-          transformedPredictions.push({
-            exercise_name: exerciseName,
-            predicted_1rm: predicted1rm,
-            workout_type: workoutType
-          });
-        } catch (itemError) {
-          console.error("Failed to process prediction item:", itemError, item);
-        }
-      }
+      // Transform predictions
+      const transformedPredictions: PredictedMax[] = (data || []).map((item: any) => ({
+        exercise_name: item.exercise_name,
+        predicted_1rm: item.predicted_1rm,
+        workout_type: item.workout_sessions?.workout_type || "Unknown"
+      }));
 
       console.log("Transformed predictions:", transformedPredictions);
 
