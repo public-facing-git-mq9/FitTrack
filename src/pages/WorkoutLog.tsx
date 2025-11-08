@@ -14,8 +14,7 @@ import { useEffect, useState } from "react";
 import { ArrowLeft, Trash2, Edit2 } from "lucide-react";
 import { calculateSessionPredictions } from "@/lib/oneRepMaxCalculations";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
-import { encrypt, decrypt } from "@/lib/encryption";
-import { obfuscate } from "@/lib/obfuscation";
+import { useBatchManagement } from "@/hooks/useBatchManagement";
 
 interface WorkoutLog {
   id: string;
@@ -34,6 +33,7 @@ export default function WorkoutLog() {
   const workoutType = searchParams.get("type");
   const navigate = useNavigate();
   const { toast } = useToast();
+  const { currentBatchId, completeCurrentBatch } = useBatchManagement();
   const [exercises, setExercises] = useState<string[]>([]);
   const [logs, setLogs] = useState<WorkoutLog[]>([]);
   const [loading, setLoading] = useState(true);
@@ -162,15 +162,12 @@ export default function WorkoutLog() {
         if (error) throw error;
 
         // Add exercise to user's exercise list
-        if (!exercises.includes(data.exerciseName) && workoutType) {
-          const { data: { user } } = await supabase.auth.getUser();
-          if (user) {
-            await supabase.from("workout_exercises").insert({
-              user_id: user.id,
-              name: data.exerciseName,
-              category: workoutType,
-            });
-          }
+        if (!exercises.includes(data.exerciseName) && workoutType && currentBatchId) {
+          await supabase.from("workout_exercises").insert({
+            batch_id: currentBatchId,
+            name: data.exerciseName,
+            category: workoutType,
+          });
         }
 
         toast({
@@ -268,6 +265,9 @@ export default function WorkoutLog() {
         .from("workout_sessions")
         .update({ completed: true })
         .eq("id", sessionId);
+
+      // Complete the current batch and handle merging if needed
+      await completeCurrentBatch();
 
       // Navigate to analysis page
       toast({

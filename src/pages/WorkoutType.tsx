@@ -11,12 +11,12 @@ import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { useEffect } from "react";
 import { ArrowLeft } from "lucide-react";
-import { encrypt } from "@/lib/encryption";
-import { obfuscate } from "@/lib/obfuscation";
+import { useBatchManagement } from "@/hooks/useBatchManagement";
 
 export default function WorkoutType() {
   const navigate = useNavigate();
   const { toast } = useToast();
+  const { currentBatchId, isLoading } = useBatchManagement();
 
   const form = useForm({
     resolver: zodResolver(workoutTypeSchema),
@@ -34,28 +34,22 @@ export default function WorkoutType() {
   };
 
   const onSubmit = async (data: { workoutType: WorkoutType }) => {
+    if (!currentBatchId) {
+      toast({
+        title: "Error",
+        description: "No active batch found",
+        variant: "destructive",
+      });
+      return;
+    }
+
     try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) {
-        toast({
-          title: "Error",
-          description: "You must be logged in",
-          variant: "destructive",
-        });
-        return;
-      }
-
-      // Encrypt workout type and obfuscate user_id
-      const encryptedWorkoutType = await encrypt(data.workoutType);
-      const obfuscatedUserId = obfuscate(user.id);
-
       const { data: session, error } = await supabase
         .from("workout_sessions")
         .insert({
-          user_id: user.id, // Plain UUID for foreign key/RLS (never displayed)
-          encrypted_user_id: obfuscatedUserId, // Obfuscated version for display
-          workout_type: data.workoutType, // Plaintext for queries
-          encrypted_workout_type: JSON.stringify(encryptedWorkoutType), // Encrypted version
+          batch_id: currentBatchId,
+          workout_type: data.workoutType,
+          completed: false
         })
         .select()
         .single();
@@ -122,8 +116,8 @@ export default function WorkoutType() {
                     </FormItem>
                   )}
                 />
-                <Button type="submit" className="w-full" size="lg">
-                  Start Workout
+                <Button type="submit" className="w-full" size="lg" disabled={isLoading || !currentBatchId}>
+                  {isLoading ? "Loading..." : "Start Workout"}
                 </Button>
               </form>
             </Form>

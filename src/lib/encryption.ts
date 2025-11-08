@@ -9,7 +9,7 @@ const TAG_LENGTH = 128; // 128 bits authentication tag
 const HMAC_ALGORITHM = 'SHA-256';
 const DETERMINISTIC_SALT_KEY = 'lovable-fitness-deterministic-v1';
 
-interface EncryptedData {
+export interface EncryptedData {
   ciphertext: string; // Base64 encoded
   iv: string; // Base64 encoded
   keyId: string; // For key rotation support

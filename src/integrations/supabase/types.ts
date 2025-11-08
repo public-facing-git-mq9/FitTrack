@@ -248,26 +248,58 @@ export type Database = {
         }
         Relationships: []
       }
+      workout_batches: {
+        Row: {
+          created_at: string | null
+          encrypted_user_validator: string
+          id: string
+          is_current: boolean | null
+          merged_at: string | null
+        }
+        Insert: {
+          created_at?: string | null
+          encrypted_user_validator: string
+          id?: string
+          is_current?: boolean | null
+          merged_at?: string | null
+        }
+        Update: {
+          created_at?: string | null
+          encrypted_user_validator?: string
+          id?: string
+          is_current?: boolean | null
+          merged_at?: string | null
+        }
+        Relationships: []
+      }
       workout_exercises: {
         Row: {
+          batch_id: string | null
           category: string
           id: string
           name: string
-          user_id: string
         }
         Insert: {
+          batch_id?: string | null
           category: string
           id?: string
           name: string
-          user_id: string
         }
         Update: {
+          batch_id?: string | null
           category?: string
           id?: string
           name?: string
-          user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "workout_exercises_batch_id_fkey"
+            columns: ["batch_id"]
+            isOneToOne: false
+            referencedRelation: "workout_batches"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       workout_logs: {
         Row: {
@@ -341,24 +373,32 @@ export type Database = {
       }
       workout_sessions: {
         Row: {
+          batch_id: string | null
           completed: boolean
           id: string
-          user_id: string
           workout_type: string
         }
         Insert: {
+          batch_id?: string | null
           completed?: boolean
           id?: string
-          user_id: string
           workout_type: string
         }
         Update: {
+          batch_id?: string | null
           completed?: boolean
           id?: string
-          user_id?: string
           workout_type?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "workout_sessions_batch_id_fkey"
+            columns: ["batch_id"]
+            isOneToOne: false
+            referencedRelation: "workout_batches"
+            referencedColumns: ["id"]
+          },
+        ]
       }
     }
     Views: {

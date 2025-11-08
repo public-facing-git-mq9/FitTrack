@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
-import { decrypt } from "@/lib/encryption";
+import { useBatchManagement } from "@/hooks/useBatchManagement";
 
 interface PredictedMax {
   exercise_name: string;
@@ -18,6 +18,7 @@ interface PredictedMax {
 export default function WorkoutDashboard() {
   const navigate = useNavigate();
   const { toast } = useToast();
+  const { currentBatchId } = useBatchManagement();
   const [loading, setLoading] = useState(true);
   const [predictions, setPredictions] = useState<PredictedMax[]>([]);
   const [workoutTypes, setWorkoutTypes] = useState<string[]>([]);
@@ -25,8 +26,13 @@ export default function WorkoutDashboard() {
 
   useEffect(() => {
     checkAuth();
-    fetchPredictions();
   }, []);
+
+  useEffect(() => {
+    if (currentBatchId) {
+      fetchPredictions();
+    }
+  }, [currentBatchId]);
 
   const checkAuth = async () => {
     const {
@@ -39,19 +45,18 @@ export default function WorkoutDashboard() {
 
   const fetchPredictions = async () => {
     try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
+      if (!currentBatchId) return;
 
-      console.log("Fetching predictions for user:", user.id);
+      console.log("Fetching predictions for batch:", currentBatchId);
 
       const { data, error } = await supabase
         .from("workout_predictions")
         .select(`
           exercise_name,
           predicted_1rm,
-          workout_sessions!inner(workout_type)
+          workout_sessions!inner(workout_type, batch_id)
         `)
-        .eq('workout_sessions.user_id', user.id);
+        .eq('workout_sessions.batch_id', currentBatchId);
 
       console.log("Query error:", error);
       console.log("Query data:", data);
