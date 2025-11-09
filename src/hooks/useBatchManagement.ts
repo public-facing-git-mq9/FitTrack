@@ -18,23 +18,21 @@ export const useBatchManagement = () => {
         return;
       }
 
-      // Get current batch
-      const { data: batches } = await supabase
-        .from('workout_batches')
-        .select('*')
-        .eq('is_current', true)
-        .order('created_at', { ascending: false })
-        .limit(1);
-
-      if (batches && batches.length > 0) {
-        // Verify the batch belongs to this user
-        const isValid = await decryptUserValidator(batches[0].encrypted_user_validator, user.id);
-        if (isValid) {
-          setCurrentBatchId(batches[0].id);
-        } else {
-          // Invalid batch, create new one
-          await createNewBatch(user.id);
+      // Use edge function to get current batch (validates encrypted user validator server-side)
+      const { data: sessionData } = await supabase.auth.getSession();
+      const response = await supabase.functions.invoke('batch-management', {
+        body: { action: 'getCurrentBatch' },
+        headers: {
+          Authorization: `Bearer ${sessionData.session?.access_token}`
         }
+      });
+
+      if (response.error) throw response.error;
+
+      const { batch } = response.data;
+
+      if (batch) {
+        setCurrentBatchId(batch.id);
       } else {
         // No current batch, create one
         await createNewBatch(user.id);

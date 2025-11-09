@@ -50,29 +50,22 @@ export default function WorkoutDashboard() {
 
       console.log("Fetching predictions for batch:", currentBatchId);
 
-      const { data, error } = await supabase
-        .from("workout_predictions")
-        .select(`
-          encrypted_exercise_name,
-          encrypted_predicted_1rm,
-          workout_sessions!inner(encrypted_workout_type, batch_id)
-        `)
-        .eq('workout_sessions.batch_id', currentBatchId);
+      // Use edge function to get predictions with server-side validation
+      const { data: sessionData } = await supabase.auth.getSession();
+      const response = await supabase.functions.invoke('batch-management', {
+        body: { action: 'getPredictions', batchId: currentBatchId },
+        headers: {
+          Authorization: `Bearer ${sessionData.session?.access_token}`
+        }
+      });
 
-      console.log("Query error:", error);
-      console.log("Query data:", data);
-
-      if (error) {
-        console.error("Supabase query error details:", {
-          message: error.message,
-          details: error.details,
-          hint: error.hint,
-          code: error.code
-        });
-        throw error;
+      if (response.error) {
+        console.error('Edge function error:', response.error);
+        throw response.error;
       }
 
-      console.log("Raw prediction data:", data);
+      const { predictions: data } = response.data;
+      console.log("Raw prediction data from edge function:", data);
 
       // Decrypt and transform predictions
       const transformedPredictions: PredictedMax[] = (await Promise.all(
