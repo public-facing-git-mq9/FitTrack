@@ -8,6 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { useBatchManagement } from "@/hooks/useBatchManagement";
+import { decrypt, type EncryptedData } from "@/lib/encryption";
 
 interface PredictedMax {
   exercise_name: string;
@@ -52,9 +53,9 @@ export default function WorkoutDashboard() {
       const { data, error } = await supabase
         .from("workout_predictions")
         .select(`
-          exercise_name,
-          predicted_1rm,
-          workout_sessions!inner(workout_type, batch_id)
+          encrypted_exercise_name,
+          encrypted_predicted_1rm,
+          workout_sessions!inner(encrypted_workout_type, batch_id)
         `)
         .eq('workout_sessions.batch_id', currentBatchId);
 
@@ -73,12 +74,20 @@ export default function WorkoutDashboard() {
 
       console.log("Raw prediction data:", data);
 
-      // Transform predictions
-      const transformedPredictions: PredictedMax[] = (data || []).map((item: any) => ({
-        exercise_name: item.exercise_name,
-        predicted_1rm: item.predicted_1rm,
-        workout_type: item.workout_sessions?.workout_type || "Unknown"
-      }));
+      // Decrypt and transform predictions
+      const transformedPredictions: PredictedMax[] = await Promise.all(
+        (data || []).map(async (item: any) => {
+          const exerciseName = await decrypt(item.encrypted_exercise_name as EncryptedData);
+          const predicted1RM = await decrypt(item.encrypted_predicted_1rm as EncryptedData);
+          const workoutType = await decrypt(item.workout_sessions?.encrypted_workout_type as EncryptedData);
+          
+          return {
+            exercise_name: exerciseName,
+            predicted_1rm: parseFloat(predicted1RM),
+            workout_type: workoutType || "Unknown"
+          };
+        })
+      );
 
       console.log("Transformed predictions:", transformedPredictions);
 
