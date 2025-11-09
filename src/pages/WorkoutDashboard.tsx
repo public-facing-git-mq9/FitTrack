@@ -75,19 +75,36 @@ export default function WorkoutDashboard() {
       console.log("Raw prediction data:", data);
 
       // Decrypt and transform predictions
-      const transformedPredictions: PredictedMax[] = await Promise.all(
+      const transformedPredictions: PredictedMax[] = (await Promise.all(
         (data || []).map(async (item: any) => {
-          const exerciseName = await decrypt(item.encrypted_exercise_name as EncryptedData);
-          const predicted1RM = await decrypt(item.encrypted_predicted_1rm as EncryptedData);
-          const workoutType = await decrypt(item.workout_sessions?.encrypted_workout_type as EncryptedData);
-          
-          return {
-            exercise_name: exerciseName,
-            predicted_1rm: parseFloat(predicted1RM),
-            workout_type: workoutType || "Unknown"
-          };
+          try {
+            // Check if encrypted data exists
+            if (!item.encrypted_exercise_name || !item.encrypted_predicted_1rm || !item.workout_sessions?.encrypted_workout_type) {
+              console.warn('Missing encrypted data for prediction:', item);
+              return null;
+            }
+
+            const exerciseName = await decrypt(item.encrypted_exercise_name as EncryptedData);
+            const predicted1RM = await decrypt(item.encrypted_predicted_1rm as EncryptedData);
+            const workoutType = await decrypt(item.workout_sessions?.encrypted_workout_type as EncryptedData);
+            
+            // Skip if decryption failed
+            if (!exerciseName || !predicted1RM || !workoutType) {
+              console.warn('Decryption failed for prediction:', item);
+              return null;
+            }
+
+            return {
+              exercise_name: exerciseName,
+              predicted_1rm: parseFloat(predicted1RM),
+              workout_type: workoutType
+            };
+          } catch (error) {
+            console.error('Failed to decrypt prediction:', error);
+            return null;
+          }
         })
-      );
+      )).filter((p): p is PredictedMax => p !== null);
 
       console.log("Transformed predictions:", transformedPredictions);
 
