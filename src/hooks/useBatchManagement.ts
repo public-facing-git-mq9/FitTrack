@@ -18,10 +18,24 @@ export const useBatchManagement = () => {
         return;
       }
 
+      // Get master key and create encrypted validator
+      const masterKey = localStorage.getItem('_mk');
+      if (!masterKey) {
+        console.error("No master key found - initializing new key");
+        // This will trigger creation on first encrypt call
+      }
+
+      const encryptedValidator = await encryptUserValidator(user.id);
+      const masterKeyForServer = localStorage.getItem('_mk')!; // Get it after potential creation
+
       // Use edge function to get current batch (validates encrypted user validator server-side)
       const { data: sessionData } = await supabase.auth.getSession();
       const response = await supabase.functions.invoke('batch-management', {
-        body: { action: 'getCurrentBatch' },
+        body: { 
+          action: 'getCurrentBatch',
+          encryptedValidator,
+          masterKey: masterKeyForServer
+        },
         headers: {
           Authorization: `Bearer ${sessionData.session?.access_token}`
         }
@@ -29,10 +43,10 @@ export const useBatchManagement = () => {
 
       if (response.error) throw response.error;
 
-      const { batch } = response.data;
+      const { batchId } = response.data;
 
-      if (batch) {
-        setCurrentBatchId(batch.id);
+      if (batchId) {
+        setCurrentBatchId(batchId);
       } else {
         // No current batch, create one
         await createNewBatch(user.id);

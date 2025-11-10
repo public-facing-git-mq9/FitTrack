@@ -271,31 +271,26 @@ export default function WorkoutLog() {
       // Calculate predictions
       const sessionPredictions = calculateSessionPredictions(logs);
 
-      // Save predictions to database
+      // Save predictions to database (only weighted average, not individual formulas)
       for (const exercisePred of sessionPredictions) {
         if (exercisePred.predictions.length === 0) continue;
         
-        // Average the predictions for this exercise
+        // Calculate weighted average of all predictions for this exercise
         const avgPrediction = exercisePred.predictions.reduce(
           (sum, p) => sum + p.predicted1RM,
           0
         ) / exercisePred.predictions.length;
 
-        // Combine all formula weights
-        const combinedWeights = exercisePred.predictions[0].formulaWeights;
-
-        // Encrypt prediction data
-        const [encryptedExerciseName, encryptedPredictedMax, encryptedFormulaWeights] = await Promise.all([
+        // Encrypt only the exercise name and weighted average
+        const [encryptedExerciseName, encryptedPredictedMax] = await Promise.all([
           encrypt(exercisePred.exerciseName),
           encrypt(avgPrediction.toString()),
-          encrypt(JSON.stringify(combinedWeights)),
         ]);
 
         await supabase.from("workout_predictions").insert([{
           session_id: sessionId!,
           encrypted_exercise_name: encryptedExerciseName as any,
           encrypted_predicted_1rm: encryptedPredictedMax as any,
-          encrypted_formula_weights: encryptedFormulaWeights as any,
         }]);
       }
 
