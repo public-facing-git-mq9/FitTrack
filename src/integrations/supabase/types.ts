@@ -293,6 +293,13 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "fk_workout_exercises_batch"
+            columns: ["batch_id"]
+            isOneToOne: false
+            referencedRelation: "workout_batches"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "workout_exercises_batch_id_fkey"
             columns: ["batch_id"]
             isOneToOne: false
@@ -342,21 +349,18 @@ export type Database = {
       workout_predictions: {
         Row: {
           encrypted_exercise_name: Json | null
-          encrypted_formula_weights: Json | null
           encrypted_predicted_1rm: Json | null
           id: string
           session_id: string
         }
         Insert: {
           encrypted_exercise_name?: Json | null
-          encrypted_formula_weights?: Json | null
           encrypted_predicted_1rm?: Json | null
           id?: string
           session_id: string
         }
         Update: {
           encrypted_exercise_name?: Json | null
-          encrypted_formula_weights?: Json | null
           encrypted_predicted_1rm?: Json | null
           id?: string
           session_id?: string
@@ -394,6 +398,13 @@ export type Database = {
           id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "fk_workout_sessions_batch"
+            columns: ["batch_id"]
+            isOneToOne: false
+            referencedRelation: "workout_batches"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "workout_sessions_batch_id_fkey"
             columns: ["batch_id"]
