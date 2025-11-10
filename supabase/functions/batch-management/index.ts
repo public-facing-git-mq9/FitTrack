@@ -50,100 +50,58 @@ function arrayBufferToBase64(buffer: ArrayBuffer): string {
 
 async function serverDecrypt(encryptedValidator: string, masterKey: string, userId: string): Promise<string | null> {
   try {
-    // Layer 3: Extract and verify checksum
+    // Format: checksum:iv:ciphertext
     const parts = encryptedValidator.split(':');
-    if (parts.length !== 2) return null;
+    if (parts.length !== 3) {
+      console.error('Invalid validator format - expected 3 parts, got:', parts.length);
+      return null;
+    }
     
-    const [checksum, base64] = parts;
-    const calculatedChecksum = calculateChecksum(base64);
-    if (checksum !== calculatedChecksum) return null;
+    const [checksum, ivB64, cipherB64] = parts;
+    const combined = `${ivB64}:${cipherB64}`;
+    const calculatedChecksum = calculateChecksum(combined);
+    
+    if (checksum !== calculatedChecksum) {
+      console.error('Checksum validation failed');
+      return null;
+    }
     
     // Decode base64
-    const layer2 = atob(base64);
+    const iv = base64ToArrayBuffer(ivB64);
+    const ciphertext = base64ToArrayBuffer(cipherB64);
     
-    // Layer 2: Reverse rotation cipher
-    const layer1 = rotationCipher(layer2, ROTATION_KEY);
-    
-    // Layer 1: Parse encrypted data structure
-    const encryptedData = JSON.parse(layer1);
-    
-    // Derive deterministic salt
-    const saltSource = `${masterKey}-${userId}-lovable-fitness-deterministic-v1`;
+    // Derive AES key using masterKey + userId
     const encoder = new TextEncoder();
-    const saltData = encoder.encode(saltSource);
-    const deterministicSaltHash = await crypto.subtle.digest('SHA-256', saltData);
-    const deterministicSalt = arrayBufferToBase64(deterministicSaltHash);
-    
-    // Derive HMAC key
-    const hmacKeyMaterial = await crypto.subtle.importKey(
+    const keyMaterial = await crypto.subtle.importKey(
       'raw',
-      encoder.encode(masterKey + deterministicSalt),
+      encoder.encode(masterKey + userId),
       'PBKDF2',
       false,
-      ['deriveBits', 'deriveKey']
-    );
-    
-    const hmacKey = await crypto.subtle.deriveKey(
-      {
-        name: 'PBKDF2',
-        salt: encoder.encode('lovable-fitness-deterministic-v1'),
-        iterations: 100000,
-        hash: 'SHA-256'
-      },
-      hmacKeyMaterial,
-      { name: 'HMAC', hash: 'SHA-256', length: 256 },
-      false,
-      ['sign', 'verify']
-    );
-    
-    // Derive AES key
-    const aesKeyMaterial = await crypto.subtle.importKey(
-      'raw',
-      encoder.encode(masterKey),
-      'PBKDF2',
-      false,
-      ['deriveBits', 'deriveKey']
+      ['deriveKey']
     );
     
     const aesKey = await crypto.subtle.deriveKey(
       {
         name: 'PBKDF2',
-        salt: encoder.encode(encryptedData['badger-work-s2']),
+        salt: encoder.encode('validator-salt-v1'),
         iterations: 100000,
         hash: 'SHA-256'
       },
-      aesKeyMaterial,
-      { name: ALGORITHM, length: 256 },
+      keyMaterial,
+      { name: 'AES-GCM', length: 256 },
       false,
       ['decrypt']
     );
     
-    // Decrypt AES
-    const ciphertext = base64ToArrayBuffer(encryptedData.ciphertext);
-    const iv = base64ToArrayBuffer(encryptedData.iv);
-    
-    const obfuscatedData = await crypto.subtle.decrypt(
-      {
-        name: ALGORITHM,
-        iv: iv,
-        tagLength: TAG_LENGTH
-      },
+    // Decrypt
+    const decrypted = await crypto.subtle.decrypt(
+      { name: 'AES-GCM', iv },
       aesKey,
       ciphertext
     );
     
-    // Deobfuscate HMAC layer
-    const obfuscatedBytes = new Uint8Array(obfuscatedData);
-    const keystream = await crypto.subtle.sign('HMAC', hmacKey, encoder.encode(deterministicSalt));
-    const hmacBytes = new Uint8Array(keystream);
-    
-    const deobfuscatedData = new Uint8Array(obfuscatedBytes.length);
-    for (let i = 0; i < obfuscatedBytes.length; i++) {
-      deobfuscatedData[i] = obfuscatedBytes[i] ^ hmacBytes[i % hmacBytes.length];
-    }
-    
     const decoder = new TextDecoder();
-    return decoder.decode(deobfuscatedData);
+    return decoder.decode(decrypted);
   } catch (error) {
     console.error('Server decryption error:', error);
     return null;

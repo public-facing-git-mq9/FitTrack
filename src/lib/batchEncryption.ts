@@ -30,28 +30,63 @@ const rotationCipher = (text: string, key: string, reverse: boolean = false): st
 };
 
 /**
- * Encrypt user ID with triple-layer encryption
+ * Simple encryption for user validator (server-compatible)
+ * Uses only master key + user ID, no sessionStorage dependency
  */
 export const encryptUserValidator = async (userId: string): Promise<string> => {
   try {
-    // Layer 1: Standard AES encryption
-    const encryptedData = await encrypt(userId);
-    const layer1 = JSON.stringify(encryptedData);
-
-    // Layer 2: Rotation cipher
-    const layer2 = rotationCipher(layer1, ROTATION_KEY);
-
-    // Layer 3: Base64 with checksum
-    const base64 = btoa(layer2);
-    const checksum = calculateChecksum(base64);
-    const layer3 = `${checksum}:${base64}`;
-
-    return layer3;
+    const masterKey = localStorage.getItem('_mk') || await createMasterKey();
+    
+    // Create a simple deterministic encryption using PBKDF2 + AES
+    const encoder = new TextEncoder();
+    const keyMaterial = await crypto.subtle.importKey(
+      'raw',
+      encoder.encode(masterKey + userId),
+      'PBKDF2',
+      false,
+      ['deriveKey']
+    );
+    
+    const aesKey = await crypto.subtle.deriveKey(
+      {
+        name: 'PBKDF2',
+        salt: encoder.encode('validator-salt-v1'),
+        iterations: 100000,
+        hash: 'SHA-256'
+      },
+      keyMaterial,
+      { name: 'AES-GCM', length: 256 },
+      false,
+      ['encrypt']
+    );
+    
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const ciphertext = await crypto.subtle.encrypt(
+      { name: 'AES-GCM', iv },
+      aesKey,
+      encoder.encode(userId)
+    );
+    
+    // Format: checksum:iv:ciphertext (all base64)
+    const ivB64 = btoa(String.fromCharCode(...iv));
+    const cipherB64 = btoa(String.fromCharCode(...new Uint8Array(ciphertext)));
+    const combined = `${ivB64}:${cipherB64}`;
+    const checksum = calculateChecksum(combined);
+    
+    return `${checksum}:${combined}`;
   } catch (error) {
     console.error('Error encrypting user validator:', error);
     throw new Error('Failed to encrypt user validator');
   }
 };
+
+async function createMasterKey(): Promise<string> {
+  const array = new Uint8Array(32);
+  crypto.getRandomValues(array);
+  const masterKey = Array.from(array, byte => byte.toString(16).padStart(2, '0')).join('');
+  localStorage.setItem('_mk', masterKey);
+  return masterKey;
+}
 
 /**
  * Decrypt and validate user validator
