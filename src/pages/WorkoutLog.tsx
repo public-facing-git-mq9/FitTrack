@@ -29,7 +29,6 @@ interface WorkoutLog {
 const MAX_EXERCISES = 8; // Configurable limit
 
 export default function WorkoutLog() {
-  const { sessionId } = useParams();
   const [searchParams] = useSearchParams();
   const workoutType = searchParams.get("type");
   const navigate = useNavigate();
@@ -94,25 +93,27 @@ export default function WorkoutLog() {
   };
 
   const fetchLogs = async () => {
-    if (!sessionId) return;
+    if (!currentBatchId || !workoutType) return;
 
     try {
       const { data, error } = await supabase
         .from("workout_logs")
         .select("*")
-        .eq("session_id", sessionId);
+        .eq("batch_id", currentBatchId)
+        .is("encrypted_completed_at", null);
 
       if (error) throw error;
       
-      // Decrypt logs
+      // Decrypt and filter logs by workout type
       const decryptedLogs = await Promise.all(
         (data || []).map(async (log) => {
-          const [exerciseName, sets, reps, rpe, weight] = await Promise.all([
+          const [exerciseName, sets, reps, rpe, weight, logWorkoutType] = await Promise.all([
             decrypt(log.encrypted_exercise_name as any),
             decrypt(log.encrypted_sets as any),
             decrypt(log.encrypted_reps as any),
             decrypt(log.encrypted_rpe as any),
             decrypt(log.encrypted_weight as any),
+            decrypt(log.encrypted_workout_type as any),
           ]);
 
           return {
@@ -122,11 +123,14 @@ export default function WorkoutLog() {
             reps: parseInt(reps),
             rpe,
             weight: parseFloat(weight),
+            workout_type: logWorkoutType,
           };
         })
       );
 
-      setLogs(decryptedLogs);
+      // Filter by workout type
+      const filteredLogs = decryptedLogs.filter(log => log.workout_type === workoutType);
+      setLogs(filteredLogs.map(({ workout_type, ...rest }) => rest));
     } catch (error) {
       toast({
         title: "Error",
@@ -139,7 +143,7 @@ export default function WorkoutLog() {
   };
 
   const onSubmit = async (data: WorkoutLogFormData) => {
-    if (!sessionId) return;
+    if (!currentBatchId || !workoutType) return;
     
     if (!editingLog && logs.length >= MAX_EXERCISES) {
       toast({
@@ -152,12 +156,13 @@ export default function WorkoutLog() {
 
     try {
       // Encrypt data
-      const [encryptedExerciseName, encryptedSets, encryptedReps, encryptedWeight, encryptedRpe] = await Promise.all([
+      const [encryptedExerciseName, encryptedSets, encryptedReps, encryptedWeight, encryptedRpe, encryptedWorkoutType] = await Promise.all([
         encrypt(data.exerciseName),
         encrypt(data.sets),
         encrypt(data.reps),
         encrypt(data.weight),
         encrypt(data.rpe),
+        encrypt(workoutType),
       ]);
 
       if (editingLog) {
@@ -183,7 +188,8 @@ export default function WorkoutLog() {
         const { error } = await supabase
           .from("workout_logs")
           .insert({
-            session_id: sessionId,
+            batch_id: currentBatchId,
+            encrypted_workout_type: encryptedWorkoutType as any,
             encrypted_exercise_name: encryptedExerciseName as any,
             encrypted_sets: encryptedSets as any,
             encrypted_reps: encryptedReps as any,
@@ -194,9 +200,8 @@ export default function WorkoutLog() {
         if (error) throw error;
 
         // Add exercise to user's exercise list
-        if (!exercises.includes(data.exerciseName) && workoutType && currentBatchId) {
+        if (!exercises.includes(data.exerciseName) && workoutType) {
           await supabase.from("workout_exercises").insert({
-            batch_id: currentBatchId,
             name: data.exerciseName,
             category: workoutType,
           });
@@ -265,7 +270,7 @@ export default function WorkoutLog() {
   };
 
   const finishWorkout = async () => {
-    if (!sessionId) return;
+    if (!currentBatchId || !workoutType) return;
 
     try {
       // Calculate predictions
@@ -288,27 +293,31 @@ export default function WorkoutLog() {
         ]);
 
         await supabase.from("workout_predictions").insert([{
-          session_id: sessionId!,
+          batch_id: currentBatchId!,
           encrypted_exercise_name: encryptedExerciseName as any,
           encrypted_predicted_1rm: encryptedPredictedMax as any,
         }]);
       }
 
-      // Mark session as complete
+      // Mark all logs as complete with encrypted timestamp
+      const completedTimestamp = Date.now().toString();
+      const encryptedCompletedAt = await encrypt(completedTimestamp);
+      
+      const logIds = logs.map(log => log.id);
       await supabase
-        .from("workout_sessions")
-        .update({ completed: true })
-        .eq("id", sessionId);
+        .from("workout_logs")
+        .update({ encrypted_completed_at: encryptedCompletedAt as any })
+        .in("id", logIds);
 
       // Complete the current batch and handle merging if needed
       await completeCurrentBatch();
 
-      // Navigate to analysis page
+      // Navigate to dashboard
       toast({
         title: "Success",
         description: "Workout completed!",
       });
-      navigate(`/workout/analysis/${sessionId}`);
+      navigate("/workout");
     } catch (error) {
       toast({
         title: "Error",
@@ -319,14 +328,14 @@ export default function WorkoutLog() {
   };
 
   const cancelWorkout = async () => {
-    if (!sessionId) return;
+    if (!currentBatchId || !workoutType) return;
 
     try {
-      // Delete all logs for this session
-      await supabase.from("workout_logs").delete().eq("session_id", sessionId);
-
-      // Delete the session
-      await supabase.from("workout_sessions").delete().eq("id", sessionId);
+      // Delete all incomplete logs for this workout type
+      const logIds = logs.map(log => log.id);
+      if (logIds.length > 0) {
+        await supabase.from("workout_logs").delete().in("id", logIds);
+      }
 
       toast({
         title: "Workout Cancelled",

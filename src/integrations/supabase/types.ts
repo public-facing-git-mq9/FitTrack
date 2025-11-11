@@ -251,162 +251,114 @@ export type Database = {
       workout_batches: {
         Row: {
           created_at: string | null
-          encrypted_user_validator: string
           id: string
           is_current: boolean | null
           merged_at: string | null
+          user_id: string
         }
         Insert: {
           created_at?: string | null
-          encrypted_user_validator: string
           id?: string
           is_current?: boolean | null
           merged_at?: string | null
+          user_id?: string
         }
         Update: {
           created_at?: string | null
-          encrypted_user_validator?: string
           id?: string
           is_current?: boolean | null
           merged_at?: string | null
+          user_id?: string
         }
         Relationships: []
       }
       workout_exercises: {
         Row: {
-          batch_id: string | null
           category: string
           id: string
           name: string
         }
         Insert: {
-          batch_id?: string | null
           category: string
           id?: string
           name: string
         }
         Update: {
-          batch_id?: string | null
           category?: string
           id?: string
           name?: string
         }
-        Relationships: [
-          {
-            foreignKeyName: "fk_workout_exercises_batch"
-            columns: ["batch_id"]
-            isOneToOne: false
-            referencedRelation: "workout_batches"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "workout_exercises_batch_id_fkey"
-            columns: ["batch_id"]
-            isOneToOne: false
-            referencedRelation: "workout_batches"
-            referencedColumns: ["id"]
-          },
-        ]
+        Relationships: []
       }
       workout_logs: {
         Row: {
-          encrypted_exercise_name: Json | null
-          encrypted_reps: Json | null
-          encrypted_rpe: Json | null
-          encrypted_sets: Json | null
-          encrypted_weight: Json | null
+          batch_id: string
+          encrypted_completed_at: Json | null
+          encrypted_exercise_name: Json
+          encrypted_reps: Json
+          encrypted_rpe: Json
+          encrypted_sets: Json
+          encrypted_weight: Json
+          encrypted_workout_type: Json
           id: string
-          session_id: string
         }
         Insert: {
-          encrypted_exercise_name?: Json | null
-          encrypted_reps?: Json | null
-          encrypted_rpe?: Json | null
-          encrypted_sets?: Json | null
-          encrypted_weight?: Json | null
+          batch_id: string
+          encrypted_completed_at?: Json | null
+          encrypted_exercise_name: Json
+          encrypted_reps: Json
+          encrypted_rpe: Json
+          encrypted_sets: Json
+          encrypted_weight: Json
+          encrypted_workout_type: Json
           id?: string
-          session_id: string
         }
         Update: {
-          encrypted_exercise_name?: Json | null
-          encrypted_reps?: Json | null
-          encrypted_rpe?: Json | null
-          encrypted_sets?: Json | null
-          encrypted_weight?: Json | null
+          batch_id?: string
+          encrypted_completed_at?: Json | null
+          encrypted_exercise_name?: Json
+          encrypted_reps?: Json
+          encrypted_rpe?: Json
+          encrypted_sets?: Json
+          encrypted_weight?: Json
+          encrypted_workout_type?: Json
           id?: string
-          session_id?: string
         }
         Relationships: [
           {
-            foreignKeyName: "workout_logs_session_id_fkey"
-            columns: ["session_id"]
+            foreignKeyName: "workout_logs_batch_id_fkey"
+            columns: ["batch_id"]
             isOneToOne: false
-            referencedRelation: "workout_sessions"
+            referencedRelation: "workout_batches"
             referencedColumns: ["id"]
           },
         ]
       }
       workout_predictions: {
         Row: {
-          encrypted_exercise_name: Json | null
-          encrypted_predicted_1rm: Json | null
-          id: string
-          session_id: string
-        }
-        Insert: {
-          encrypted_exercise_name?: Json | null
-          encrypted_predicted_1rm?: Json | null
-          id?: string
-          session_id: string
-        }
-        Update: {
-          encrypted_exercise_name?: Json | null
-          encrypted_predicted_1rm?: Json | null
-          id?: string
-          session_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "workout_predictions_session_id_fkey"
-            columns: ["session_id"]
-            isOneToOne: false
-            referencedRelation: "workout_sessions"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      workout_sessions: {
-        Row: {
-          batch_id: string | null
-          completed: boolean
-          encrypted_session_data: Json | null
-          encrypted_workout_type: Json | null
+          batch_id: string
+          created_at: string | null
+          encrypted_exercise_name: Json
+          encrypted_predicted_1rm: Json
           id: string
         }
         Insert: {
-          batch_id?: string | null
-          completed?: boolean
-          encrypted_session_data?: Json | null
-          encrypted_workout_type?: Json | null
+          batch_id: string
+          created_at?: string | null
+          encrypted_exercise_name: Json
+          encrypted_predicted_1rm: Json
           id?: string
         }
         Update: {
-          batch_id?: string | null
-          completed?: boolean
-          encrypted_session_data?: Json | null
-          encrypted_workout_type?: Json | null
+          batch_id?: string
+          created_at?: string | null
+          encrypted_exercise_name?: Json
+          encrypted_predicted_1rm?: Json
           id?: string
         }
         Relationships: [
           {
-            foreignKeyName: "fk_workout_sessions_batch"
-            columns: ["batch_id"]
-            isOneToOne: false
-            referencedRelation: "workout_batches"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "workout_sessions_batch_id_fkey"
+            foreignKeyName: "workout_predictions_batch_id_fkey"
             columns: ["batch_id"]
             isOneToOne: false
             referencedRelation: "workout_batches"

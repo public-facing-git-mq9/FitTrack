@@ -44,35 +44,8 @@ export default function WorkoutType() {
       return;
     }
 
-    try {
-      // Encrypt workout type
-      const encryptedWorkoutType = await encrypt(data.workoutType);
-
-      const { data: session, error } = await supabase
-        .from("workout_sessions")
-        .insert([{
-          batch_id: currentBatchId,
-          encrypted_workout_type: encryptedWorkoutType as any,
-          completed: false
-        }])
-        .select()
-        .single();
-
-      if (error) throw error;
-
-      toast({
-        title: "Success",
-        description: "Workout session created",
-      });
-
-      navigate(`/workout/log/${session.id}?type=${data.workoutType}`);
-    } catch (error) {
-      toast({
-        title: "Error",
-        description: "Failed to create workout session",
-        variant: "destructive",
-      });
-    }
+    // Navigate directly to workout log with type
+    navigate(`/workout/log?type=${data.workoutType}`);
   };
 
   return (

@@ -26,8 +26,8 @@ const App = () => (
           <Route path="/data-7k9m2x" element={<Privacy />} />
           <Route path="/workout" element={<WorkoutDashboard />} />
           <Route path="/workout/type" element={<WorkoutType />} />
-          <Route path="/workout/log/:sessionId" element={<WorkoutLog />} />
-          <Route path="/workout/analysis/:sessionId" element={<PostWorkoutAnalysis />} />
+          <Route path="/workout/log" element={<WorkoutLog />} />
+          <Route path="/workout/analysis" element={<PostWorkoutAnalysis />} />
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
           <Route path="*" element={<NotFound />} />
         </Routes>

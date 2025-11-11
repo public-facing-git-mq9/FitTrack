@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -8,16 +8,12 @@ import { toast } from "sonner";
 import jsPDF from "jspdf";
 import html2canvas from "html2canvas";
 import { decrypt } from "@/lib/encryption";
-
-interface WorkoutSession {
-  id: string;
-  workout_type: string;
-}
+import { useBatchManagement } from "@/hooks/useBatchManagement";
 
 interface Prediction {
   exercise_name: string;
   predicted_1rm: number;
-  session_id: string;
+  workout_type: string;
 }
 
 interface ExerciseAnalysis {
@@ -28,58 +24,27 @@ interface ExerciseAnalysis {
 }
 
 export default function PostWorkoutAnalysis() {
-  const { sessionId } = useParams<{ sessionId: string }>();
   const navigate = useNavigate();
-  const [session, setSession] = useState<WorkoutSession | null>(null);
+  const { currentBatchId } = useBatchManagement();
+  const [workoutType, setWorkoutType] = useState<string>("");
   const [analysis, setAnalysis] = useState<ExerciseAnalysis[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetchAnalysis();
-  }, [sessionId]);
+    if (currentBatchId) {
+      fetchAnalysis();
+    }
+  }, [currentBatchId]);
 
   const fetchAnalysis = async () => {
     try {
-      // Fetch current session
-      const { data: currentSession, error: sessionError } = await supabase
-        .from("workout_sessions")
-        .select("*")
-        .eq("id", sessionId)
-        .single();
+      if (!currentBatchId) return;
 
-      if (sessionError) throw sessionError;
-
-      // Decrypt workout type
-      const workoutType = await decrypt(currentSession.encrypted_workout_type as any);
-      setSession({ id: currentSession.id, workout_type: workoutType });
-
-      // Fetch all completed sessions
-      const { data: allSessions, error: allSessionsError } = await supabase
-        .from("workout_sessions")
-        .select("id, encrypted_workout_type")
-        .eq("completed", true)
-        .limit(100);
-
-      if (allSessionsError) throw allSessionsError;
-
-      // Decrypt and filter sessions by workout type
-      const matchingSessions = await Promise.all(
-        allSessions.map(async (s) => ({
-          id: s.id,
-          workoutType: await decrypt(s.encrypted_workout_type as any),
-        }))
-      );
-
-      const matchingSessionIds = matchingSessions
-        .filter((s) => s.workoutType === workoutType)
-        .slice(0, 4)
-        .map((s) => s.id);
-
-      // Fetch predictions for these sessions
+      // Fetch all predictions for current batch
       const { data: predictions, error: predictionsError } = await supabase
         .from("workout_predictions")
         .select("*")
-        .in("session_id", matchingSessionIds);
+        .eq("batch_id", currentBatchId);
 
       if (predictionsError) throw predictionsError;
 
@@ -94,40 +59,46 @@ export default function PostWorkoutAnalysis() {
           return {
             exercise_name: exerciseName,
             predicted_1rm: parseFloat(predicted1RM),
-            session_id: pred.session_id,
           };
         })
       );
 
-      // Group predictions by exercise
-      const exerciseMap = new Map<string, Prediction[]>();
+      // Get workout type from the first completed log
+      const { data: completedLogs, error: logsError } = await supabase
+        .from("workout_logs")
+        .select("encrypted_workout_type")
+        .eq("batch_id", currentBatchId)
+        .not("encrypted_completed_at", "is", null)
+        .limit(1);
+
+      if (logsError) throw logsError;
+
+      if (completedLogs && completedLogs.length > 0) {
+        const type = await decrypt(completedLogs[0].encrypted_workout_type as any);
+        setWorkoutType(type);
+      }
+
+      // Group predictions by exercise - showing only current values
+      const exerciseMap = new Map<string, number[]>();
       decryptedPredictions.forEach((pred) => {
         const existing = exerciseMap.get(pred.exercise_name) || [];
-        exerciseMap.set(pred.exercise_name, [...existing, pred]);
+        exerciseMap.set(pred.exercise_name, [...existing, pred.predicted_1rm]);
       });
 
       // Calculate analysis for each exercise
       const analysisResults: ExerciseAnalysis[] = [];
-      exerciseMap.forEach((preds, exerciseName) => {
-        const currentPred = preds.find((p) => p.session_id === sessionId);
-        const historicalPreds = preds
-          .filter((p) => p.session_id !== sessionId)
-          .slice(0, 3)
-          .map((p) => p.predicted_1rm);
+      exerciseMap.forEach((values, exerciseName) => {
+        const currentPred = values[values.length - 1];
+        const historicalPreds = values.slice(0, -1);
+        const average =
+          values.reduce((sum, val) => sum + val, 0) / values.length;
 
-        if (currentPred) {
-          const allPredictions = [currentPred.predicted_1rm, ...historicalPreds];
-          const average =
-            allPredictions.reduce((sum, val) => sum + val, 0) /
-            allPredictions.length;
-
-          analysisResults.push({
-            exerciseName,
-            currentPrediction: currentPred.predicted_1rm,
-            historicalPredictions: historicalPreds,
-            averagePrediction: Math.round(average * 10) / 10,
-          });
-        }
+        analysisResults.push({
+          exerciseName,
+          currentPrediction: currentPred,
+          historicalPredictions: historicalPreds,
+          averagePrediction: Math.round(average * 10) / 10,
+        });
       });
 
       setAnalysis(analysisResults);
@@ -161,7 +132,7 @@ export default function PostWorkoutAnalysis() {
 
       pdf.addImage(imgData, "PNG", 0, 0, imgWidth, imgHeight);
       pdf.save(
-        `workout-analysis-${session?.workout_type}-${new Date().toISOString().split("T")[0]}.pdf`
+        `workout-analysis-${workoutType}-${new Date().toISOString().split("T")[0]}.pdf`
       );
       toast.success("PDF downloaded successfully!");
     } catch (error) {
@@ -201,7 +172,7 @@ export default function PostWorkoutAnalysis() {
               Post-Workout Analysis
             </h1>
             <p className="text-xl text-muted-foreground">
-              {session?.workout_type} Session
+              {workoutType} Session
             </p>
             <p className="text-sm text-muted-foreground">
               Session completed
@@ -292,8 +263,7 @@ export default function PostWorkoutAnalysis() {
 
           <div className="pt-6 border-t text-center text-sm text-muted-foreground">
             <p>
-              This analysis is based on the last 4 {session?.workout_type}{" "}
-              workouts.
+              This analysis shows your predicted 1RM values from your recent workouts.
             </p>
             <p className="mt-1">
               1RM predictions use weighted formulas (Epley, Brzycki, Lander,

@@ -50,40 +50,65 @@ export default function WorkoutDashboard() {
 
       console.log("Fetching predictions for batch:", currentBatchId);
 
-      // Use edge function to get predictions with server-side validation
-      const { data: sessionData } = await supabase.auth.getSession();
-      const response = await supabase.functions.invoke('batch-management', {
-        body: { action: 'getPredictions', batchId: currentBatchId },
-        headers: {
-          Authorization: `Bearer ${sessionData.session?.access_token}`
-        }
-      });
+      // Fetch predictions for current batch
+      const { data: predictions, error: predictionsError } = await supabase
+        .from("workout_predictions")
+        .select("*")
+        .eq("batch_id", currentBatchId);
 
-      if (response.error) {
-        console.error('Edge function error:', response.error);
-        throw response.error;
+      if (predictionsError) {
+        console.error('Database error:', predictionsError);
+        throw predictionsError;
       }
 
-      const { predictions: data } = response.data;
-      console.log("Raw prediction data from edge function:", data);
+      // Fetch completed workout logs for this batch to get workout types
+      const { data: logs, error: logsError } = await supabase
+        .from("workout_logs")
+        .select("encrypted_workout_type, encrypted_exercise_name")
+        .eq("batch_id", currentBatchId)
+        .not("encrypted_completed_at", "is", null);
+
+      if (logsError) {
+        console.error('Database error:', logsError);
+        throw logsError;
+      }
+
+      console.log("Raw prediction data:", predictions);
+      console.log("Raw logs data:", logs);
+
+      // Create a map of exercise name to workout type from logs
+      const exerciseToWorkoutType = new Map<string, string>();
+      for (const log of logs || []) {
+        const exerciseName = await decrypt(log.encrypted_exercise_name as EncryptedData);
+        const workoutType = await decrypt(log.encrypted_workout_type as EncryptedData);
+        if (exerciseName && workoutType) {
+          exerciseToWorkoutType.set(exerciseName, workoutType);
+        }
+      }
 
       // Decrypt and transform predictions
       const transformedPredictions: PredictedMax[] = (await Promise.all(
-        (data || []).map(async (item: any) => {
+        (predictions || []).map(async (item: any) => {
           try {
             // Check if encrypted data exists
-            if (!item.encrypted_exercise_name || !item.encrypted_predicted_1rm || !item.workout_sessions?.encrypted_workout_type) {
+            if (!item.encrypted_exercise_name || !item.encrypted_predicted_1rm) {
               console.warn('Missing encrypted data for prediction:', item);
               return null;
             }
 
             const exerciseName = await decrypt(item.encrypted_exercise_name as EncryptedData);
             const predicted1RM = await decrypt(item.encrypted_predicted_1rm as EncryptedData);
-            const workoutType = await decrypt(item.workout_sessions?.encrypted_workout_type as EncryptedData);
             
             // Skip if decryption failed
-            if (!exerciseName || !predicted1RM || !workoutType) {
+            if (!exerciseName || !predicted1RM) {
               console.warn('Decryption failed for prediction:', item);
+              return null;
+            }
+
+            // Get workout type from the map
+            const workoutType = exerciseToWorkoutType.get(exerciseName);
+            if (!workoutType) {
+              console.warn('No workout type found for exercise:', exerciseName);
               return null;
             }
 
