@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
-import { encryptUserValidator, decryptUserValidator } from '@/lib/batchEncryption';
+
+const BATCH_STORAGE_KEY = '_current_batch_id';
 
 export const useBatchManagement = () => {
   const [currentBatchId, setCurrentBatchId] = useState<string | null>(null);
@@ -18,35 +19,41 @@ export const useBatchManagement = () => {
         return;
       }
 
-      // Get master key and create encrypted validator
-      const masterKey = localStorage.getItem('_mk');
-      if (!masterKey) {
-        console.error("No master key found - initializing new key");
-        // This will trigger creation on first encrypt call
+      // Check localStorage first for cached batch ID
+      const cachedBatchId = localStorage.getItem(BATCH_STORAGE_KEY);
+      
+      // Get current batch from database
+      const { data: currentBatch, error } = await supabase
+        .from('workout_batches')
+        .select('id')
+        .eq('user_id', user.id)
+        .eq('is_current', true)
+        .is('merged_at', null)
+        .single();
+
+      if (error && error.code !== 'PGRST116') { // PGRST116 = no rows returned
+        throw error;
       }
 
-      const encryptedValidator = await encryptUserValidator(user.id);
-      const masterKeyForServer = localStorage.getItem('_mk')!; // Get it after potential creation
-
-      // Use edge function to get current batch (validates encrypted user validator server-side)
-      const { data: sessionData } = await supabase.auth.getSession();
-      const response = await supabase.functions.invoke('batch-management', {
-        body: { 
-          action: 'getCurrentBatch',
-          encryptedValidator,
-          masterKey: masterKeyForServer
-        },
-        headers: {
-          Authorization: `Bearer ${sessionData.session?.access_token}`
+      if (currentBatch) {
+        setCurrentBatchId(currentBatch.id);
+        localStorage.setItem(BATCH_STORAGE_KEY, currentBatch.id);
+      } else if (cachedBatchId) {
+        // Verify cached batch still exists and is current
+        const { data: cachedBatch } = await supabase
+          .from('workout_batches')
+          .select('id')
+          .eq('id', cachedBatchId)
+          .eq('user_id', user.id)
+          .eq('is_current', true)
+          .single();
+        
+        if (cachedBatch) {
+          setCurrentBatchId(cachedBatchId);
+        } else {
+          // Cached batch is invalid, create new one
+          await createNewBatch(user.id);
         }
-      });
-
-      if (response.error) throw response.error;
-
-      const { batchId } = response.data;
-
-      if (batchId) {
-        setCurrentBatchId(batchId);
       } else {
         // No current batch, create one
         await createNewBatch(user.id);
@@ -60,12 +67,10 @@ export const useBatchManagement = () => {
 
   const createNewBatch = async (userId: string) => {
     try {
-      const encryptedValidator = await encryptUserValidator(userId);
-      
       const { data, error } = await supabase
         .from('workout_batches')
         .insert([{
-          encrypted_user_validator: encryptedValidator,
+          user_id: userId,
           is_current: true
         }])
         .select()
@@ -73,6 +78,7 @@ export const useBatchManagement = () => {
 
       if (error) throw error;
       setCurrentBatchId(data.id);
+      localStorage.setItem(BATCH_STORAGE_KEY, data.id);
       return data.id;
     } catch (error) {
       console.error('Error creating new batch:', error);
@@ -114,19 +120,20 @@ export const useBatchManagement = () => {
       // Create new current batch (combining old + current)
       const newBatchId = await createNewBatch(user.id);
       
-      // Update all sessions from old batches to new batch
+      // Update all workout logs from old batches to new batch
       await supabase
-        .from('workout_sessions')
+        .from('workout_logs')
         .update({ batch_id: newBatchId })
         .in('batch_id', [...oldBatchIds, currentBatchId].filter(Boolean));
 
-      // Update all exercises from old batches to new batch
+      // Update all predictions from old batches to new batch
       await supabase
-        .from('workout_exercises')
+        .from('workout_predictions')
         .update({ batch_id: newBatchId })
         .in('batch_id', [...oldBatchIds, currentBatchId].filter(Boolean));
 
       setCurrentBatchId(newBatchId);
+      localStorage.setItem(BATCH_STORAGE_KEY, newBatchId);
     } catch (error) {
       console.error('Error merging batches:', error);
       throw error;

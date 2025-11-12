@@ -79,8 +79,8 @@ export default function WorkoutDashboard() {
       // Create a map of exercise name to workout type from logs
       const exerciseToWorkoutType = new Map<string, string>();
       for (const log of logs || []) {
-        const exerciseName = await decrypt(log.encrypted_exercise_name as EncryptedData);
-        const workoutType = await decrypt(log.encrypted_workout_type as EncryptedData);
+        const exerciseName = await decrypt(log.encrypted_exercise_name as any);
+        const workoutType = await decrypt(log.encrypted_workout_type as any);
         if (exerciseName && workoutType) {
           exerciseToWorkoutType.set(exerciseName, workoutType);
         }
@@ -96,8 +96,8 @@ export default function WorkoutDashboard() {
               return null;
             }
 
-            const exerciseName = await decrypt(item.encrypted_exercise_name as EncryptedData);
-            const predicted1RM = await decrypt(item.encrypted_predicted_1rm as EncryptedData);
+            const exerciseName = await decrypt(item.encrypted_exercise_name as any);
+            const predicted1RM = await decrypt(item.encrypted_predicted_1rm as any);
             
             // Skip if decryption failed
             if (!exerciseName || !predicted1RM) {
