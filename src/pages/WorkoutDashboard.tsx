@@ -79,10 +79,14 @@ export default function WorkoutDashboard() {
       // Create a map of exercise name to workout type from logs
       const exerciseToWorkoutType = new Map<string, string>();
       for (const log of logs || []) {
-        const exerciseName = await decrypt(log.encrypted_exercise_name as any);
-        const workoutType = await decrypt(log.encrypted_workout_type as any);
-        if (exerciseName && workoutType) {
-          exerciseToWorkoutType.set(exerciseName, workoutType);
+        try {
+          const exerciseName = await decrypt(log.encrypted_exercise_name as EncryptedData);
+          const workoutType = await decrypt(log.encrypted_workout_type as EncryptedData);
+          if (exerciseName && workoutType) {
+            exerciseToWorkoutType.set(exerciseName, workoutType);
+          }
+        } catch (error) {
+          console.warn('Failed to decrypt log:', error);
         }
       }
 
@@ -96,11 +100,11 @@ export default function WorkoutDashboard() {
               return null;
             }
 
-            const exerciseName = await decrypt(item.encrypted_exercise_name as any);
-            const predicted1RM = await decrypt(item.encrypted_predicted_1rm as any);
+            const exerciseName = await decrypt(item.encrypted_exercise_name as EncryptedData);
+            const predicted1RMStr = await decrypt(item.encrypted_predicted_1rm as EncryptedData);
             
             // Skip if decryption failed
-            if (!exerciseName || !predicted1RM) {
+            if (!exerciseName || !predicted1RMStr) {
               console.warn('Decryption failed for prediction:', item);
               return null;
             }
@@ -114,7 +118,7 @@ export default function WorkoutDashboard() {
 
             return {
               exercise_name: exerciseName,
-              predicted_1rm: parseFloat(predicted1RM),
+              predicted_1rm: Number(predicted1RMStr),
               workout_type: workoutType
             };
           } catch (error) {

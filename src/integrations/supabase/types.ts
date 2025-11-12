@@ -250,24 +250,18 @@ export type Database = {
       }
       workout_batches: {
         Row: {
-          created_at: string | null
           id: string
           is_current: boolean | null
-          merged_at: string | null
           user_id: string
         }
         Insert: {
-          created_at?: string | null
           id?: string
           is_current?: boolean | null
-          merged_at?: string | null
           user_id?: string
         }
         Update: {
-          created_at?: string | null
           id?: string
           is_current?: boolean | null
-          merged_at?: string | null
           user_id?: string
         }
         Relationships: []
@@ -338,21 +332,27 @@ export type Database = {
         Row: {
           batch_id: string
           created_at: string | null
+          encrypted_created_at: Json | null
           encrypted_exercise_name: Json
+          encrypted_merged_at: Json | null
           encrypted_predicted_1rm: Json
           id: string
         }
         Insert: {
           batch_id: string
           created_at?: string | null
+          encrypted_created_at?: Json | null
           encrypted_exercise_name: Json
+          encrypted_merged_at?: Json | null
           encrypted_predicted_1rm: Json
           id?: string
         }
         Update: {
           batch_id?: string
           created_at?: string | null
+          encrypted_created_at?: Json | null
           encrypted_exercise_name?: Json
+          encrypted_merged_at?: Json | null
           encrypted_predicted_1rm?: Json
           id?: string
         }

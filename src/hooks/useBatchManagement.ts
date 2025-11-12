@@ -28,7 +28,6 @@ export const useBatchManagement = () => {
         .select('id')
         .eq('user_id', user.id)
         .eq('is_current', true)
-        .is('merged_at', null)
         .single();
 
       if (error && error.code !== 'PGRST116') { // PGRST116 = no rows returned
@@ -95,27 +94,21 @@ export const useBatchManagement = () => {
       const { data: oldBatches } = await supabase
         .from('workout_batches')
         .select('*')
-        .eq('is_current', false)
-        .is('merged_at', null);
+        .eq('is_current', false);
 
       if (!oldBatches || oldBatches.length === 0) {
         return; // Nothing to merge
       }
 
-      // Mark current batch as merged
+      // Mark old batches to be deleted (we'll just update current batch to false)
       if (currentBatchId) {
         await supabase
           .from('workout_batches')
-          .update({ is_current: false, merged_at: new Date().toISOString() })
+          .update({ is_current: false })
           .eq('id', currentBatchId);
       }
 
-      // Mark old batches as merged
       const oldBatchIds = oldBatches.map(b => b.id);
-      await supabase
-        .from('workout_batches')
-        .update({ merged_at: new Date().toISOString() })
-        .in('id', oldBatchIds);
 
       // Create new current batch (combining old + current)
       const newBatchId = await createNewBatch(user.id);
@@ -153,8 +146,7 @@ export const useBatchManagement = () => {
       // Check if we need to merge (more than 2 batches total)
       const { data: allBatches } = await supabase
         .from('workout_batches')
-        .select('id')
-        .is('merged_at', null);
+        .select('id');
 
       if (allBatches && allBatches.length > 2) {
         await mergeBatches();

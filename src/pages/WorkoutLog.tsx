@@ -286,16 +286,19 @@ export default function WorkoutLog() {
           0
         ) / exercisePred.predictions.length;
 
-        // Encrypt only the exercise name and weighted average
-        const [encryptedExerciseName, encryptedPredictedMax] = await Promise.all([
+        // Encrypt the exercise name, weighted average, and timestamp
+        const timestamp = Date.now().toString();
+        const [encryptedExerciseName, encryptedPredictedMax, encryptedCreatedAt] = await Promise.all([
           encrypt(exercisePred.exerciseName),
           encrypt(avgPrediction.toString()),
+          encrypt(timestamp),
         ]);
 
         await supabase.from("workout_predictions").insert([{
           batch_id: currentBatchId!,
           encrypted_exercise_name: encryptedExerciseName as any,
           encrypted_predicted_1rm: encryptedPredictedMax as any,
+          encrypted_created_at: encryptedCreatedAt as any,
         }]);
       }
 
