@@ -30,10 +30,8 @@ export default function WorkoutDashboard() {
   }, []);
 
   useEffect(() => {
-    if (currentBatchId) {
-      fetchPredictions();
-    }
-  }, [currentBatchId]);
+    fetchPredictions();
+  }, []);
 
   const checkAuth = async () => {
     const {
@@ -46,26 +44,45 @@ export default function WorkoutDashboard() {
 
   const fetchPredictions = async () => {
     try {
-      if (!currentBatchId) return;
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
 
-      console.log("Fetching predictions for batch:", currentBatchId);
+      console.log("Fetching predictions for user:", user.id);
 
-      // Fetch predictions for current batch
+      // Get all user's batches
+      const { data: userBatches, error: batchesError } = await supabase
+        .from("workout_batches")
+        .select("id")
+        .eq("user_id", user.id);
+
+      if (batchesError) {
+        console.error('Error fetching batches:', batchesError);
+        throw batchesError;
+      }
+
+      if (!userBatches || userBatches.length === 0) {
+        setLoading(false);
+        return;
+      }
+
+      const batchIds = userBatches.map(b => b.id);
+
+      // Fetch predictions for ALL user's batches
       const { data: predictions, error: predictionsError } = await supabase
         .from("workout_predictions")
         .select("*")
-        .eq("batch_id", currentBatchId);
+        .in("batch_id", batchIds);
 
       if (predictionsError) {
         console.error('Database error:', predictionsError);
         throw predictionsError;
       }
 
-      // Fetch completed workout logs for this batch to get workout types
+      // Fetch completed workout logs for all user batches to get workout types
       const { data: logs, error: logsError } = await supabase
         .from("workout_logs")
         .select("encrypted_workout_type, encrypted_exercise_name")
-        .eq("batch_id", currentBatchId)
+        .in("batch_id", batchIds)
         .not("encrypted_completed_at", "is", null);
 
       if (logsError) {
@@ -80,8 +97,8 @@ export default function WorkoutDashboard() {
       const exerciseToWorkoutType = new Map<string, string>();
       for (const log of logs || []) {
         try {
-          const exerciseName = await decrypt(log.encrypted_exercise_name as EncryptedData);
-          const workoutType = await decrypt(log.encrypted_workout_type as EncryptedData);
+          const exerciseName = await decrypt(log.encrypted_exercise_name as unknown as EncryptedData);
+          const workoutType = await decrypt(log.encrypted_workout_type as unknown as EncryptedData);
           if (exerciseName && workoutType) {
             exerciseToWorkoutType.set(exerciseName, workoutType);
           }
@@ -100,8 +117,8 @@ export default function WorkoutDashboard() {
               return null;
             }
 
-            const exerciseName = await decrypt(item.encrypted_exercise_name as EncryptedData);
-            const predicted1RMStr = await decrypt(item.encrypted_predicted_1rm as EncryptedData);
+            const exerciseName = await decrypt(item.encrypted_exercise_name as unknown as EncryptedData);
+            const predicted1RMStr = await decrypt(item.encrypted_predicted_1rm as unknown as EncryptedData);
             
             // Skip if decryption failed
             if (!exerciseName || !predicted1RMStr) {
