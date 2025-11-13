@@ -191,7 +191,14 @@ export default function WorkoutLog() {
           .map(log => log.id)
           .sort(); // Sort by ID (oldest first since UUIDs are sequential)
 
+        // Get auth session for edge function
+        const { data: { session } } = await supabase.auth.getSession();
+        if (!session) {
+          throw new Error('Not authenticated');
+        }
+
         // Call edge function to handle insert with cleanup
+        console.log('Calling workout-log-insert with:', { batch_id: currentBatchId, matching_count: matchingLogIds.length });
         const response = await supabase.functions.invoke('workout-log-insert', {
           body: {
             batch_id: currentBatchId,
@@ -205,7 +212,17 @@ export default function WorkoutLog() {
           },
         });
 
-        if (response.error) throw response.error;
+        console.log('Edge function response:', response);
+        
+        if (response.error) {
+          console.error('Edge function error:', response.error);
+          throw response.error;
+        }
+        
+        if (response.data?.error) {
+          console.error('Edge function returned error:', response.data.error);
+          throw new Error(response.data.error);
+        }
 
         // Add exercise to user's exercise list
         if (!exercises.includes(data.exerciseName) && workoutType) {
@@ -225,6 +242,7 @@ export default function WorkoutLog() {
       fetchLogs();
       fetchExercises();
     } catch (error) {
+      console.error('Submit error:', error);
       toast({
         title: "Error",
         description: editingLog ? "Failed to update exercise" : "Failed to log exercise",
