@@ -185,19 +185,27 @@ export default function WorkoutLog() {
         });
         setEditingLog(null);
       } else {
-        const { error } = await supabase
-          .from("workout_logs")
-          .insert({
-            batch_id: currentBatchId,
-            encrypted_workout_type: encryptedWorkoutType as any,
-            encrypted_exercise_name: encryptedExerciseName as any,
-            encrypted_sets: encryptedSets as any,
-            encrypted_reps: encryptedReps as any,
-            encrypted_weight: encryptedWeight as any,
-            encrypted_rpe: encryptedRpe as any,
-          });
+        // Find all existing logs with the same exercise name (for cleanup logic)
+        const matchingLogIds = logs
+          .filter(log => log.exercise_name === data.exerciseName)
+          .map(log => log.id)
+          .sort(); // Sort by ID (oldest first since UUIDs are sequential)
 
-        if (error) throw error;
+        // Call edge function to handle insert with cleanup
+        const response = await supabase.functions.invoke('workout-log-insert', {
+          body: {
+            batch_id: currentBatchId,
+            encrypted_workout_type: encryptedWorkoutType,
+            encrypted_exercise_name: encryptedExerciseName,
+            encrypted_sets: encryptedSets,
+            encrypted_reps: encryptedReps,
+            encrypted_weight: encryptedWeight,
+            encrypted_rpe: encryptedRpe,
+            matching_log_ids: matchingLogIds,
+          },
+        });
+
+        if (response.error) throw response.error;
 
         // Add exercise to user's exercise list
         if (!exercises.includes(data.exerciseName) && workoutType) {
