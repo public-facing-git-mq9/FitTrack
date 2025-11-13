@@ -185,11 +185,27 @@ export default function WorkoutLog() {
         });
         setEditingLog(null);
       } else {
-        // Find all existing logs with the same exercise name (for cleanup logic)
-        const matchingLogIds = logs
-          .filter(log => log.exercise_name === data.exerciseName)
-          .map(log => log.id)
-          .sort(); // Sort by ID (oldest first since UUIDs are sequential)
+        // Fetch ALL logs with same exercise name from batch (including completed ones)
+        const { data: allBatchLogs } = await supabase
+          .from("workout_logs")
+          .select("*")
+          .eq("batch_id", currentBatchId);
+
+        // Decrypt all logs and find matches
+        const matchingLogIds: string[] = [];
+        if (allBatchLogs) {
+          for (const log of allBatchLogs) {
+            const decryptedName = await decrypt(log.encrypted_exercise_name as any);
+            if (decryptedName === data.exerciseName) {
+              matchingLogIds.push(log.id);
+            }
+          }
+        }
+        
+        // Sort by ID (oldest first - UUIDs are time-ordered)
+        matchingLogIds.sort();
+
+        console.log('Found matching exercises:', { exercise: data.exerciseName, count: matchingLogIds.length, ids: matchingLogIds });
 
         // Get auth session for edge function
         const { data: { session } } = await supabase.auth.getSession();
@@ -198,7 +214,6 @@ export default function WorkoutLog() {
         }
 
         // Call edge function to handle insert with cleanup
-        console.log('Calling workout-log-insert with:', { batch_id: currentBatchId, matching_count: matchingLogIds.length });
         const response = await supabase.functions.invoke('workout-log-insert', {
           body: {
             batch_id: currentBatchId,
