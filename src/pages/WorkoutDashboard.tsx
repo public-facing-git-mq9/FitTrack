@@ -67,6 +67,53 @@ export default function WorkoutDashboard() {
 
       const batchIds = userBatches.map(b => b.id);
 
+      // Fetch ALL workout logs for cleanup and analysis
+      const { data: allLogs, error: logsError } = await supabase
+        .from("workout_logs")
+        .select("*")
+        .in("batch_id", batchIds);
+
+      if (logsError) {
+        console.error('Database error:', logsError);
+        throw logsError;
+      }
+
+      // Cleanup: Delete oldest logs for exercises with more than 4 entries
+      const exerciseLogMap = new Map<string, any[]>();
+      
+      for (const log of allLogs || []) {
+        const exerciseName = await decrypt(log.encrypted_exercise_name as unknown as EncryptedData);
+        if (exerciseName) {
+          if (!exerciseLogMap.has(exerciseName)) {
+            exerciseLogMap.set(exerciseName, []);
+          }
+          exerciseLogMap.get(exerciseName)!.push(log);
+        }
+      }
+
+      // Delete excess logs (keep only 4 most recent per exercise)
+      for (const [exerciseName, logs] of exerciseLogMap.entries()) {
+        if (logs.length > 4) {
+          // Sort by ID (oldest first)
+          logs.sort((a, b) => a.id.localeCompare(b.id));
+          
+          // Delete oldest logs beyond the first 4
+          const logsToDelete = logs.slice(0, logs.length - 4);
+          const idsToDelete = logsToDelete.map(log => log.id);
+          
+          console.log(`Cleaning up ${idsToDelete.length} old logs for ${exerciseName}`);
+          
+          const { error: deleteError } = await supabase
+            .from("workout_logs")
+            .delete()
+            .in("id", idsToDelete);
+
+          if (deleteError) {
+            console.error('Error deleting old logs:', deleteError);
+          }
+        }
+      }
+
       // Fetch predictions for ALL user's batches
       const { data: predictions, error: predictionsError } = await supabase
         .from("workout_predictions")
@@ -78,24 +125,14 @@ export default function WorkoutDashboard() {
         throw predictionsError;
       }
 
-      // Fetch completed workout logs for all user batches to get workout types
-      const { data: logs, error: logsError } = await supabase
-        .from("workout_logs")
-        .select("encrypted_workout_type, encrypted_exercise_name")
-        .in("batch_id", batchIds)
-        .not("encrypted_completed_at", "is", null);
-
-      if (logsError) {
-        console.error('Database error:', logsError);
-        throw logsError;
-      }
+      // Get completed logs for workout types
+      const completedLogs = (allLogs || []).filter(log => log.encrypted_completed_at);
 
       console.log("Raw prediction data:", predictions);
-      console.log("Raw logs data:", logs);
 
-      // Create a map of exercise name to workout type from logs
+      // Create a map of exercise name to workout type from completed logs
       const exerciseToWorkoutType = new Map<string, string>();
-      for (const log of logs || []) {
+      for (const log of completedLogs) {
         try {
           const exerciseName = await decrypt(log.encrypted_exercise_name as unknown as EncryptedData);
           const workoutType = await decrypt(log.encrypted_workout_type as unknown as EncryptedData);

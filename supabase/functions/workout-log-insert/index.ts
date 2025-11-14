@@ -13,7 +13,6 @@ interface WorkoutLogInsertRequest {
   encrypted_reps: any
   encrypted_weight: any
   encrypted_rpe: any
-  matching_log_ids: string[] // IDs of logs with same exercise name, sorted oldest first
 }
 
 Deno.serve(async (req) => {
@@ -49,26 +48,7 @@ Deno.serve(async (req) => {
 
     const body: WorkoutLogInsertRequest = await req.json();
     
-    console.log('Workout log insert request:', {
-      batch_id: body.batch_id,
-      matching_log_count: body.matching_log_ids?.length || 0,
-    });
-
-    // If there are already 4 or more logs with the same exercise name, delete the oldest
-    if (body.matching_log_ids && body.matching_log_ids.length >= 4) {
-      const oldestLogId = body.matching_log_ids[0];
-      console.log('Deleting oldest workout log:', oldestLogId);
-      
-      const { error: deleteError } = await supabaseClient
-        .from('workout_logs')
-        .delete()
-        .eq('id', oldestLogId);
-
-      if (deleteError) {
-        console.error('Error deleting old workout log:', deleteError);
-        throw deleteError;
-      }
-    }
+    console.log('Inserting workout log for batch:', body.batch_id);
 
     // Insert the new workout log
     const { data, error: insertError } = await supabaseClient
