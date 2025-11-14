@@ -114,8 +114,8 @@ export default function WorkoutDashboard() {
         }
       }
 
-      // Fetch predictions for ALL user's batches
-      const { data: predictions, error: predictionsError } = await supabase
+      // Fetch ALL predictions for cleanup
+      const { data: allPredictions, error: predictionsError } = await supabase
         .from("workout_predictions")
         .select("*")
         .in("batch_id", batchIds);
@@ -123,6 +123,42 @@ export default function WorkoutDashboard() {
       if (predictionsError) {
         console.error('Database error:', predictionsError);
         throw predictionsError;
+      }
+
+      // Cleanup predictions: Delete oldest predictions for exercises with more than 4 entries
+      const exercisePredictionMap = new Map<string, any[]>();
+      
+      for (const pred of allPredictions || []) {
+        const exerciseName = await decrypt(pred.encrypted_exercise_name as unknown as EncryptedData);
+        if (exerciseName) {
+          if (!exercisePredictionMap.has(exerciseName)) {
+            exercisePredictionMap.set(exerciseName, []);
+          }
+          exercisePredictionMap.get(exerciseName)!.push(pred);
+        }
+      }
+
+      // Delete excess predictions (keep only 4 most recent per exercise)
+      for (const [exerciseName, preds] of exercisePredictionMap.entries()) {
+        if (preds.length > 4) {
+          // Sort by ID (oldest first)
+          preds.sort((a, b) => a.id.localeCompare(b.id));
+          
+          // Delete oldest predictions beyond the first 4
+          const predsToDelete = preds.slice(0, preds.length - 4);
+          const idsToDelete = predsToDelete.map(pred => pred.id);
+          
+          console.log(`Cleaning up ${idsToDelete.length} old predictions for ${exerciseName}`);
+          
+          const { error: deleteError } = await supabase
+            .from("workout_predictions")
+            .delete()
+            .in("id", idsToDelete);
+
+          if (deleteError) {
+            console.error('Error deleting old predictions:', deleteError);
+          }
+        }
       }
 
       // Get completed logs for workout types
@@ -144,45 +180,47 @@ export default function WorkoutDashboard() {
         }
       }
 
-      // Decrypt and transform predictions
-      const transformedPredictions: PredictedMax[] = (await Promise.all(
-        (predictions || []).map(async (item: any) => {
+      // Decrypt and transform predictions, then calculate mean for each exercise
+      const exerciseData = new Map<string, { predictions: number[], workoutType: string }>();
+      
+      for (const [exerciseName, preds] of exercisePredictionMap.entries()) {
+        const workoutType = exerciseToWorkoutType.get(exerciseName);
+        if (!workoutType) continue;
+
+        const predictionValues: number[] = [];
+        
+        for (const pred of preds) {
           try {
-            // Check if encrypted data exists
-            if (!item.encrypted_exercise_name || !item.encrypted_predicted_1rm) {
-              console.warn('Missing encrypted data for prediction:', item);
-              return null;
+            const predicted1RMStr = await decrypt(pred.encrypted_predicted_1rm as unknown as EncryptedData);
+            if (predicted1RMStr) {
+              predictionValues.push(Number(predicted1RMStr));
             }
-
-            const exerciseName = await decrypt(item.encrypted_exercise_name as unknown as EncryptedData);
-            const predicted1RMStr = await decrypt(item.encrypted_predicted_1rm as unknown as EncryptedData);
-            
-            // Skip if decryption failed
-            if (!exerciseName || !predicted1RMStr) {
-              console.warn('Decryption failed for prediction:', item);
-              return null;
-            }
-
-            // Get workout type from the map
-            const workoutType = exerciseToWorkoutType.get(exerciseName);
-            if (!workoutType) {
-              console.warn('No workout type found for exercise:', exerciseName);
-              return null;
-            }
-
-            return {
-              exercise_name: exerciseName,
-              predicted_1rm: Number(predicted1RMStr),
-              workout_type: workoutType
-            };
           } catch (error) {
-            console.error('Failed to decrypt prediction:', error);
-            return null;
+            console.warn('Failed to decrypt prediction:', error);
           }
-        })
-      )).filter((p): p is PredictedMax => p !== null);
+        }
 
-      console.log("Transformed predictions:", transformedPredictions);
+        if (predictionValues.length > 0) {
+          exerciseData.set(exerciseName, {
+            predictions: predictionValues,
+            workoutType
+          });
+        }
+      }
+
+      // Calculate mean for each exercise (from up to 4 most recent predictions)
+      const transformedPredictions: PredictedMax[] = Array.from(exerciseData.entries()).map(
+        ([exerciseName, data]) => {
+          const mean = data.predictions.reduce((sum, val) => sum + val, 0) / data.predictions.length;
+          return {
+            exercise_name: exerciseName,
+            predicted_1rm: Math.round(mean * 10) / 10, // Round to 1 decimal place
+            workout_type: data.workoutType
+          };
+        }
+      );
+
+      console.log("Transformed predictions (means):", transformedPredictions);
 
       setPredictions(transformedPredictions);
 
