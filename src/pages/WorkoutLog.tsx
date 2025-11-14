@@ -188,15 +188,15 @@ export default function WorkoutLog() {
         // Insert new workout log directly
         const { error: insertError } = await supabase
           .from("workout_logs")
-          .insert({
+          .insert([{
             batch_id: currentBatchId,
-            encrypted_workout_type: encryptedWorkoutType,
-            encrypted_exercise_name: encryptedExerciseName,
-            encrypted_sets: encryptedSets,
-            encrypted_reps: encryptedReps,
-            encrypted_weight: encryptedWeight,
-            encrypted_rpe: encryptedRpe,
-          });
+            encrypted_workout_type: encryptedWorkoutType as any,
+            encrypted_exercise_name: encryptedExerciseName as any,
+            encrypted_sets: encryptedSets as any,
+            encrypted_reps: encryptedReps as any,
+            encrypted_weight: encryptedWeight as any,
+            encrypted_rpe: encryptedRpe as any,
+          }]);
 
         if (insertError) throw insertError;
 
