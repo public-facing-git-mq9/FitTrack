@@ -185,37 +185,10 @@ export default function WorkoutLog() {
         });
         setEditingLog(null);
       } else {
-        // Fetch ALL logs with same exercise name from batch (including completed ones)
-        const { data: allBatchLogs } = await supabase
+        // Insert new workout log directly
+        const { error: insertError } = await supabase
           .from("workout_logs")
-          .select("*")
-          .eq("batch_id", currentBatchId);
-
-        // Decrypt all logs and find matches
-        const matchingLogIds: string[] = [];
-        if (allBatchLogs) {
-          for (const log of allBatchLogs) {
-            const decryptedName = await decrypt(log.encrypted_exercise_name as any);
-            if (decryptedName === data.exerciseName) {
-              matchingLogIds.push(log.id);
-            }
-          }
-        }
-        
-        // Sort by ID (oldest first - UUIDs are time-ordered)
-        matchingLogIds.sort();
-
-        console.log('Found matching exercises:', { exercise: data.exerciseName, count: matchingLogIds.length, ids: matchingLogIds });
-
-        // Get auth session for edge function
-        const { data: { session } } = await supabase.auth.getSession();
-        if (!session) {
-          throw new Error('Not authenticated');
-        }
-
-        // Call edge function to handle insert with cleanup
-        const response = await supabase.functions.invoke('workout-log-insert', {
-          body: {
+          .insert({
             batch_id: currentBatchId,
             encrypted_workout_type: encryptedWorkoutType,
             encrypted_exercise_name: encryptedExerciseName,
@@ -223,21 +196,9 @@ export default function WorkoutLog() {
             encrypted_reps: encryptedReps,
             encrypted_weight: encryptedWeight,
             encrypted_rpe: encryptedRpe,
-            matching_log_ids: matchingLogIds,
-          },
-        });
+          });
 
-        console.log('Edge function response:', response);
-        
-        if (response.error) {
-          console.error('Edge function error:', response.error);
-          throw response.error;
-        }
-        
-        if (response.data?.error) {
-          console.error('Edge function returned error:', response.data.error);
-          throw new Error(response.data.error);
-        }
+        if (insertError) throw insertError;
 
         // Add exercise to user's exercise list
         if (!exercises.includes(data.exerciseName) && workoutType) {
