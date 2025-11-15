@@ -56,7 +56,7 @@ serve(async (req) => {
     // Check rate limiting - count requests from this session in last 15 minutes
     const fifteenMinutesAgo = new Date(Date.now() - 15 * 60 * 1000).toISOString();
     const { data: recentRequests, error: countError } = await supabase
-      .from('data_deletion_requests')
+      .from('deletion_requests')
       .select('id', { count: 'exact' })
       .eq('session_token', session_token)
       .gte('created_at', fifteenMinutesAgo);
@@ -124,7 +124,7 @@ serve(async (req) => {
 
     // Insert the deletion request
     const { error: insertError } = await supabase
-      .from('data_deletion_requests')
+      .from('deletion_requests')
       .insert([{
         email,
         reason,
