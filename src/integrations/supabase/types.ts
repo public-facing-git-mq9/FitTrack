@@ -277,16 +277,19 @@ export type Database = {
       }
       workout_batches: {
         Row: {
+          encryption_salt: string | null
           id: string
           is_current: boolean | null
           user_id: string
         }
         Insert: {
+          encryption_salt?: string | null
           id?: string
           is_current?: boolean | null
           user_id?: string
         }
         Update: {
+          encryption_salt?: string | null
           id?: string
           is_current?: boolean | null
           user_id?: string
@@ -402,6 +405,7 @@ export type Database = {
         Args: never
         Returns: undefined
       }
+      get_or_create_user_salt: { Args: { p_user_id: string }; Returns: string }
     }
     Enums: {
       [_ in never]: never
