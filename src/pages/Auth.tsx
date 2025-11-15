@@ -11,9 +11,12 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useNavigate } from "react-router-dom";
 import { CookiePolicy } from "@/components/CookiePolicy";
-import { Loader2 } from "lucide-react";
+import { Loader2, ShieldAlert } from "lucide-react";
 import { useAnonymousTracking } from "@/hooks/useAnonymousTracking";
 import { useFraudDetection } from "@/hooks/useFraudDetection";
+import { useEncryptionContext } from "@/contexts/EncryptionContext";
+import { generateSalt, deriveKeyFromPassword } from "@/lib/zeroKnowledgeEncryption";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
 const Auth = () => {
   const { toast } = useToast();
@@ -21,6 +24,7 @@ const Auth = () => {
   const [isLoading, setIsLoading] = useState(false);
   const { sessionToken, deviceId } = useAnonymousTracking();
   const { checkRapidSessionCreation, clearSessionTracker } = useFraudDetection();
+  const { setEncryptionKey, clearEncryptionKey } = useEncryptionContext();
 
   const form = useForm<AuthFormData>({
     resolver: zodResolver(authSchema),
@@ -78,23 +82,50 @@ const Auth = () => {
         return;
       }
 
-      const { error } = await supabase.auth.signInWithPassword({
+      // Sign in with Supabase Auth
+      const { data: authData, error } = await supabase.auth.signInWithPassword({
         email: data.email,
         password: data.password,
       });
 
       if (error) throw error;
+      if (!authData.user) throw new Error("No user data returned");
+
+      // Fetch user's encryption salt from their batches
+      const { data: batchData, error: batchError } = await supabase
+        .from('workout_batches')
+        .select('encryption_salt')
+        .eq('user_id', authData.user.id)
+        .not('encryption_salt', 'is', null)
+        .maybeSingle();
+
+      if (batchError) {
+        console.error("Error fetching encryption salt:", batchError);
+        throw new Error("Could not retrieve encryption data");
+      }
+
+      if (!batchData?.encryption_salt) {
+        throw new Error("No encryption salt found. Please contact support.");
+      }
+
+      // Derive encryption key from password + salt
+      console.log("🔑 Deriving encryption key from password...");
+      const encryptionKey = await deriveKeyFromPassword(data.password, batchData.encryption_salt);
+      
+      // Store key in memory (React context)
+      setEncryptionKey(encryptionKey, batchData.encryption_salt);
 
       // Clear session tracker on successful login (GDPR compliant)
       clearSessionTracker();
 
       toast({
         title: "Welcome back!",
-        description: "You've been signed in successfully.",
+        description: "Your data is now unlocked and ready to use.",
       });
 
       navigate("/");
     } catch (error: any) {
+      clearEncryptionKey();
       toast({
         title: "Sign in failed",
         description: error.message || "Invalid email or password.",
@@ -115,9 +146,14 @@ const Auth = () => {
         return;
       }
 
+      // Generate unique encryption salt for this user
+      const encryptionSalt = generateSalt();
+      console.log("🔐 Generated encryption salt for new user");
+
       const redirectUrl = `${window.location.origin}/`;
       
-      const { error } = await supabase.auth.signUp({
+      // Create account with Supabase Auth
+      const { data: authData, error } = await supabase.auth.signUp({
         email: data.email,
         password: data.password,
         options: {
@@ -126,17 +162,40 @@ const Auth = () => {
       });
 
       if (error) throw error;
+      if (!authData.user) throw new Error("No user data returned");
+
+      // Create first workout batch with encryption salt
+      const { error: batchError } = await supabase
+        .from('workout_batches')
+        .insert({
+          user_id: authData.user.id,
+          encryption_salt: encryptionSalt,
+          is_current: true
+        });
+
+      if (batchError) {
+        console.error("Error creating batch with salt:", batchError);
+        throw new Error("Could not initialize encryption");
+      }
+
+      // Derive encryption key from password + salt
+      console.log("🔑 Deriving encryption key from password...");
+      const encryptionKey = await deriveKeyFromPassword(data.password, encryptionSalt);
+      
+      // Store key in memory (React context)
+      setEncryptionKey(encryptionKey, encryptionSalt);
 
       // Clear session tracker on successful signup (GDPR compliant)
       clearSessionTracker();
 
       toast({
         title: "Account created!",
-        description: "Welcome to FitTrack. You've been signed in.",
+        description: "Welcome to FitTrack. Your data is encrypted and secure.",
       });
 
       navigate("/");
     } catch (error: any) {
+      clearEncryptionKey();
       toast({
         title: "Sign up failed",
         description: error.message || "Could not create account.",
@@ -157,6 +216,14 @@ const Auth = () => {
           </CardDescription>
         </CardHeader>
         <CardContent>
+          <Alert className="mb-4 border-yellow-600/50 bg-yellow-600/10">
+            <ShieldAlert className="h-4 w-4 text-yellow-600" />
+            <AlertTitle className="text-yellow-600">Zero-Knowledge Encryption Enabled</AlertTitle>
+            <AlertDescription className="text-sm text-yellow-600/90">
+              Your workout data is encrypted with your password. <strong>If you forget your password, your data cannot be recovered.</strong> There is no password reset option. Please store your password safely.
+            </AlertDescription>
+          </Alert>
+          
           <Tabs defaultValue="signin" className="w-full">
             <TabsList className="grid w-full grid-cols-2">
               <TabsTrigger value="signin">Sign In</TabsTrigger>
