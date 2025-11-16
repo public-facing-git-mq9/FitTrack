@@ -12,7 +12,6 @@ import { useToast } from "@/hooks/use-toast";
 import { useEffect } from "react";
 import { ArrowLeft } from "lucide-react";
 import { useBatchManagement } from "@/hooks/useBatchManagement";
-import { encrypt } from "@/lib/encryption";
 
 export default function WorkoutType() {
   const navigate = useNavigate();

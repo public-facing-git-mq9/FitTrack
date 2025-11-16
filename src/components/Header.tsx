@@ -3,12 +3,14 @@ import { Link, useNavigate, useLocation } from "react-router-dom";
 import { Dumbbell, LogOut } from "lucide-react";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { useEncryptionContext } from "@/contexts/EncryptionContext";
 
 export const Header = () => {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
   const isOnWorkoutPage = location.pathname.startsWith("/workout");
+  const { clearEncryptionKey } = useEncryptionContext();
 
   useEffect(() => {
     checkAuth();
@@ -25,6 +27,7 @@ export const Header = () => {
   };
 
   const handleSignOut = async () => {
+    clearEncryptionKey();
     await supabase.auth.signOut();
     navigate("/");
   };

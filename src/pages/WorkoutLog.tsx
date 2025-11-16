@@ -15,7 +15,7 @@ import { ArrowLeft, Trash2, Edit2 } from "lucide-react";
 import { calculateSessionPredictions } from "@/lib/oneRepMaxCalculations";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { useBatchManagement } from "@/hooks/useBatchManagement";
-import { encrypt, decrypt } from "@/lib/encryption";
+import { useEncryption } from "@/hooks/useEncryption";
 
 interface WorkoutLog {
   id: string;
@@ -34,6 +34,7 @@ export default function WorkoutLog() {
   const navigate = useNavigate();
   const { toast } = useToast();
   const { currentBatchId, completeCurrentBatch } = useBatchManagement();
+  const { encrypt, decrypt, isEncryptionReady } = useEncryption();
   const [exercises, setExercises] = useState<string[]>([]);
   const [logs, setLogs] = useState<WorkoutLog[]>([]);
   const [loading, setLoading] = useState(true);
