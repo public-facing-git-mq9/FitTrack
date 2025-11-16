@@ -8,7 +8,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { useBatchManagement } from "@/hooks/useBatchManagement";
-import { decrypt, type EncryptedData } from "@/lib/encryption";
+import { useEncryption } from "@/hooks/useEncryption";
+import type { EncryptedData } from "@/lib/zeroKnowledgeEncryption";
 
 interface PredictedMax {
   exercise_name: string;
@@ -20,6 +21,7 @@ export default function WorkoutDashboard() {
   const navigate = useNavigate();
   const { toast } = useToast();
   const { currentBatchId } = useBatchManagement();
+  const { decrypt, isEncryptionReady } = useEncryption();
   const [loading, setLoading] = useState(true);
   const [predictions, setPredictions] = useState<PredictedMax[]>([]);
   const [workoutTypes, setWorkoutTypes] = useState<string[]>([]);

@@ -7,7 +7,7 @@ import { ArrowLeft, Download } from "lucide-react";
 import { toast } from "sonner";
 import jsPDF from "jspdf";
 import html2canvas from "html2canvas";
-import { decrypt } from "@/lib/encryption";
+import { useEncryption } from "@/hooks/useEncryption";
 import { useBatchManagement } from "@/hooks/useBatchManagement";
 
 interface Prediction {
@@ -26,6 +26,7 @@ interface ExerciseAnalysis {
 export default function PostWorkoutAnalysis() {
   const navigate = useNavigate();
   const { currentBatchId } = useBatchManagement();
+  const { decrypt, isEncryptionReady } = useEncryption();
   const [workoutType, setWorkoutType] = useState<string>("");
   const [analysis, setAnalysis] = useState<ExerciseAnalysis[]>([]);
   const [loading, setLoading] = useState(true);

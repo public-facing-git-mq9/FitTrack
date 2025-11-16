@@ -66,11 +66,16 @@ export const useBatchManagement = () => {
 
   const createNewBatch = async (userId: string) => {
     try {
+      // Get user's encryption salt from existing batch or use null for new users
+      const { data: userSalt } = await supabase
+        .rpc('get_or_create_user_salt', { p_user_id: userId });
+
       const { data, error } = await supabase
         .from('workout_batches')
         .insert([{
           user_id: userId,
-          is_current: true
+          is_current: true,
+          encryption_salt: userSalt || null
         }])
         .select()
         .single();
