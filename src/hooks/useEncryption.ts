@@ -18,30 +18,50 @@ export function useEncryption() {
 
   const encrypt = async (plaintext: string): Promise<EncryptedData> => {
     if (!encryptionKey) {
-      throw new Error('Encryption key not available. Please log in.');
+      throw new Error('Encryption key not available. Please log in again.');
     }
-    return encryptRaw(plaintext, encryptionKey);
+    try {
+      return encryptRaw(plaintext, encryptionKey);
+    } catch (error) {
+      console.error('Encryption failed:', error);
+      throw new Error('Failed to encrypt data. Your session may have expired.');
+    }
   };
 
   const decrypt = async (encryptedData: EncryptedData): Promise<string> => {
     if (!encryptionKey) {
-      throw new Error('Encryption key not available. Please log in.');
+      throw new Error('Encryption key not available. Please log in again.');
     }
-    return decryptRaw(encryptedData, encryptionKey);
+    try {
+      return decryptRaw(encryptedData, encryptionKey);
+    } catch (error) {
+      console.error('Decryption failed:', error);
+      throw new Error('Failed to decrypt data. Wrong password or corrupted data.');
+    }
   };
 
   const encryptObject = async (obj: Record<string, any>): Promise<Record<string, any>> => {
     if (!encryptionKey) {
-      throw new Error('Encryption key not available. Please log in.');
+      throw new Error('Encryption key not available. Please log in again.');
     }
-    return encryptObjectRaw(obj, encryptionKey);
+    try {
+      return encryptObjectRaw(obj, encryptionKey);
+    } catch (error) {
+      console.error('Object encryption failed:', error);
+      throw new Error('Failed to encrypt data. Your session may have expired.');
+    }
   };
 
   const decryptObject = async (obj: Record<string, any>): Promise<Record<string, any>> => {
     if (!encryptionKey) {
-      throw new Error('Encryption key not available. Please log in.');
+      throw new Error('Encryption key not available. Please log in again.');
     }
-    return decryptObjectRaw(obj, encryptionKey);
+    try {
+      return decryptObjectRaw(obj, encryptionKey);
+    } catch (error) {
+      console.error('Object decryption failed:', error);
+      throw new Error('Failed to decrypt data. Wrong password or corrupted data.');
+    }
   };
 
   return {

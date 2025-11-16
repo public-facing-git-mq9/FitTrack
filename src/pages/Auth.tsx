@@ -23,7 +23,7 @@ const Auth = () => {
   const navigate = useNavigate();
   const [isLoading, setIsLoading] = useState(false);
   const { sessionToken, deviceId } = useAnonymousTracking();
-  const { checkRapidSessionCreation, clearSessionTracker } = useFraudDetection();
+  const { checkRapidSessionCreation, trackFailedLogin, clearSessionTracker } = useFraudDetection();
   const { setEncryptionKey, clearEncryptionKey } = useEncryptionContext();
 
   const form = useForm<AuthFormData>({
@@ -34,7 +34,7 @@ const Auth = () => {
     },
   });
 
-  const performFraudCheck = async (email: string) => {
+  const performFraudCheck = async (email: string, failedLoginDetected: boolean = false) => {
     const userAgent = navigator.userAgent;
     
     // Check for rapid session creation client-side (GDPR compliant)
@@ -52,6 +52,7 @@ const Auth = () => {
           userAgent,
           deviceId,
           rapidSessionDetected,
+          failedLoginDetected,
         },
       });
 
@@ -75,7 +76,7 @@ const Auth = () => {
   const onSignIn = async (data: AuthFormData) => {
     setIsLoading(true);
     try {
-      // Perform fraud check
+      // Perform initial fraud check
       const isSafe = await performFraudCheck(data.email);
       if (!isSafe) {
         setIsLoading(false);
@@ -88,7 +89,18 @@ const Auth = () => {
         password: data.password,
       });
 
-      if (error) throw error;
+      if (error) {
+        // Track failed login attempt
+        const failedLoginFraud = trackFailedLogin(sessionToken);
+        
+        // Report fraud if threshold reached
+        if (failedLoginFraud) {
+          await performFraudCheck(data.email, true);
+        }
+        
+        throw error;
+      }
+      
       if (!authData.user) throw new Error("No user data returned");
 
       // Fetch user's encryption salt from their batches

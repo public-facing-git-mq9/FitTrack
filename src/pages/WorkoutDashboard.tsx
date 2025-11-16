@@ -84,12 +84,17 @@ export default function WorkoutDashboard() {
       const exerciseLogMap = new Map<string, any[]>();
       
       for (const log of allLogs || []) {
-        const exerciseName = await decrypt(log.encrypted_exercise_name as unknown as EncryptedData);
-        if (exerciseName) {
-          if (!exerciseLogMap.has(exerciseName)) {
-            exerciseLogMap.set(exerciseName, []);
+        try {
+          const exerciseName = await decrypt(log.encrypted_exercise_name as unknown as EncryptedData);
+          if (exerciseName) {
+            if (!exerciseLogMap.has(exerciseName)) {
+              exerciseLogMap.set(exerciseName, []);
+            }
+            exerciseLogMap.get(exerciseName)!.push(log);
           }
-          exerciseLogMap.get(exerciseName)!.push(log);
+        } catch (decryptError) {
+          console.error("Failed to decrypt exercise name for log:", log.id, decryptError);
+          continue;
         }
       }
 
@@ -131,12 +136,17 @@ export default function WorkoutDashboard() {
       const exercisePredictionMap = new Map<string, any[]>();
       
       for (const pred of allPredictions || []) {
-        const exerciseName = await decrypt(pred.encrypted_exercise_name as unknown as EncryptedData);
-        if (exerciseName) {
-          if (!exercisePredictionMap.has(exerciseName)) {
-            exercisePredictionMap.set(exerciseName, []);
+        try {
+          const exerciseName = await decrypt(pred.encrypted_exercise_name as unknown as EncryptedData);
+          if (exerciseName) {
+            if (!exercisePredictionMap.has(exerciseName)) {
+              exercisePredictionMap.set(exerciseName, []);
+            }
+            exercisePredictionMap.get(exerciseName)!.push(pred);
           }
-          exercisePredictionMap.get(exerciseName)!.push(pred);
+        } catch (decryptError) {
+          console.error("Failed to decrypt prediction exercise name:", pred.id, decryptError);
+          continue;
         }
       }
 
@@ -177,8 +187,9 @@ export default function WorkoutDashboard() {
           if (exerciseName && workoutType) {
             exerciseToWorkoutType.set(exerciseName, workoutType);
           }
-        } catch (error) {
-          console.warn('Failed to decrypt log:', error);
+        } catch (decryptError) {
+          console.error('Failed to decrypt log for workout type mapping:', log.id, decryptError);
+          continue;
         }
       }
 
@@ -197,8 +208,9 @@ export default function WorkoutDashboard() {
             if (predicted1RMStr) {
               predictionValues.push(Number(predicted1RMStr));
             }
-          } catch (error) {
-            console.warn('Failed to decrypt prediction:', error);
+          } catch (decryptError) {
+            console.error('Failed to decrypt prediction value:', pred.id, decryptError);
+            continue;
           }
         }
 
@@ -236,8 +248,8 @@ export default function WorkoutDashboard() {
     } catch (error) {
       console.error("Failed to load predictions:", error);
       toast({
-        title: "Error",
-        description: "Failed to load predicted maxes",
+        title: "Error loading data",
+        description: "Could not decrypt your workout data. Please try logging in again.",
         variant: "destructive",
       });
     } finally {

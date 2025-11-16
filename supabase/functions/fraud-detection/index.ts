@@ -12,6 +12,7 @@ interface FraudCheckRequest {
   userAgent: string;
   deviceId: string;
   rapidSessionDetected: boolean; // Client-side detection flag
+  failedLoginDetected: boolean; // Multiple failed login attempts
 }
 
 serve(async (req) => {
@@ -29,7 +30,7 @@ serve(async (req) => {
       );
     }
 
-    const { sessionToken, email, userAgent, deviceId, rapidSessionDetected }: FraudCheckRequest = await req.json();
+    const { sessionToken, email, userAgent, deviceId, rapidSessionDetected, failedLoginDetected }: FraudCheckRequest = await req.json();
 
     // Initialize Supabase client
     const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
@@ -60,9 +61,9 @@ serve(async (req) => {
     let fraudOccurrence: any[] = [];
 
     // Only collect IP and geolocation data if fraud was detected client-side
-    if (rapidSessionDetected) {
+    if (rapidSessionDetected || failedLoginDetected) {
       fraudTriggered = true;
-      fraudScore = 60;
+      fraudScore = rapidSessionDetected ? 60 : 50;
 
       // NOW we can collect IP address since fraud has been detected
       const ipAddress = req.headers.get('x-forwarded-for')?.split(',')[0] || 
@@ -75,9 +76,13 @@ serve(async (req) => {
         const geoData = await geoResponse.json();
         
         if (geoData.status === 'success') {
+          const reasons = [];
+          if (rapidSessionDetected) reasons.push('rapid_session_creation');
+          if (failedLoginDetected) reasons.push('multiple_failed_logins');
+          
           fraudOccurrence.push({
             timestamp: new Date().toISOString(),
-            reason: 'rapid_session_creation',
+            reason: reasons.join(', '),
             device_id: deviceId,
             ip_address: ipAddress,
             country: geoData.country,
@@ -104,9 +109,13 @@ serve(async (req) => {
         }
       } catch (geoError) {
         console.error('Geolocation error:', geoError);
+        const reasons = [];
+        if (rapidSessionDetected) reasons.push('rapid_session_creation');
+        if (failedLoginDetected) reasons.push('multiple_failed_logins');
+        
         fraudOccurrence.push({
           timestamp: new Date().toISOString(),
-          reason: 'rapid_session_creation',
+          reason: reasons.join(', '),
           device_id: deviceId,
           geolocation_error: String(geoError),
           user_agent: userAgent
@@ -145,7 +154,7 @@ serve(async (req) => {
         fraudOccurrence: fraudTriggered ? fraudOccurrence : [],
         osInfo,
         message: fraudTriggered 
-          ? 'Suspicious activity detected - rapid session creation' 
+          ? `Suspicious activity detected - ${rapidSessionDetected ? 'rapid session creation' : ''}${rapidSessionDetected && failedLoginDetected ? ' and ' : ''}${failedLoginDetected ? 'multiple failed logins' : ''}`
           : 'Authentication check passed'
       }),
       {

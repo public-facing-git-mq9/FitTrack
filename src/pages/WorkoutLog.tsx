@@ -26,6 +26,10 @@ interface WorkoutLog {
   weight: number;
 }
 
+interface WorkoutLogWithType extends WorkoutLog {
+  workout_type: string;
+}
+
 const MAX_EXERCISES = 8; // Configurable limit
 
 export default function WorkoutLog() {
@@ -107,35 +111,43 @@ export default function WorkoutLog() {
       
       // Decrypt and filter logs by workout type
       const decryptedLogs = await Promise.all(
-        (data || []).map(async (log) => {
-          const [exerciseName, sets, reps, rpe, weight, logWorkoutType] = await Promise.all([
-            decrypt(log.encrypted_exercise_name as any),
-            decrypt(log.encrypted_sets as any),
-            decrypt(log.encrypted_reps as any),
-            decrypt(log.encrypted_rpe as any),
-            decrypt(log.encrypted_weight as any),
-            decrypt(log.encrypted_workout_type as any),
-          ]);
+        (data || []).map(async (log): Promise<WorkoutLogWithType | null> => {
+          try {
+            const [exerciseName, sets, reps, rpe, weight, logWorkoutType] = await Promise.all([
+              decrypt(log.encrypted_exercise_name as any),
+              decrypt(log.encrypted_sets as any),
+              decrypt(log.encrypted_reps as any),
+              decrypt(log.encrypted_rpe as any),
+              decrypt(log.encrypted_weight as any),
+              decrypt(log.encrypted_workout_type as any),
+            ]);
 
-          return {
-            id: log.id,
-            exercise_name: exerciseName,
-            sets: parseInt(sets),
-            reps: parseInt(reps),
-            rpe,
-            weight: parseFloat(weight),
-            workout_type: logWorkoutType,
-          };
+            return {
+              id: log.id,
+              exercise_name: exerciseName,
+              sets: parseInt(sets),
+              reps: parseInt(reps),
+              rpe,
+              weight: parseFloat(weight),
+              workout_type: logWorkoutType,
+            };
+          } catch (decryptError) {
+            console.error("Failed to decrypt workout log:", log.id, decryptError);
+            return null;
+          }
         })
       );
 
-      // Filter by workout type
-      const filteredLogs = decryptedLogs.filter(log => log.workout_type === workoutType);
-      setLogs(filteredLogs.map(({ workout_type, ...rest }) => rest));
+      const validLogs: WorkoutLog[] = decryptedLogs
+        .filter((log): log is WorkoutLogWithType => log !== null && log.workout_type === workoutType)
+        .map(({ workout_type, ...rest }) => rest);
+      
+      setLogs(validLogs);
     } catch (error) {
+      console.error("Error fetching logs:", error);
       toast({
-        title: "Error",
-        description: "Failed to load workout logs",
+        title: "Error loading workout logs",
+        description: "Could not decrypt your workout data. Please try logging in again.",
         variant: "destructive",
       });
     } finally {
