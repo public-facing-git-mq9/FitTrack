@@ -52,17 +52,24 @@ export default function PostWorkoutAnalysis() {
       // Decrypt predictions
       const decryptedPredictions = await Promise.all(
         (predictions || []).map(async (pred) => {
-          const [exerciseName, predicted1RM] = await Promise.all([
-            decrypt(pred.encrypted_exercise_name as any),
-            decrypt(pred.encrypted_predicted_1rm as any),
-          ]);
+          try {
+            const [exerciseName, predicted1RM] = await Promise.all([
+              decrypt(pred.encrypted_exercise_name as any),
+              decrypt(pred.encrypted_predicted_1rm as any),
+            ]);
 
-          return {
-            exercise_name: exerciseName,
-            predicted_1rm: parseFloat(predicted1RM),
-          };
+            return {
+              exercise_name: exerciseName,
+              predicted_1rm: parseFloat(predicted1RM),
+            };
+          } catch (decryptError) {
+            console.error("Failed to decrypt prediction:", pred.id, decryptError);
+            return null;
+          }
         })
       );
+
+      const validPredictions = decryptedPredictions.filter((p): p is { exercise_name: string; predicted_1rm: number } => p !== null);
 
       // Get workout type from the first completed log
       const { data: completedLogs, error: logsError } = await supabase
@@ -75,13 +82,17 @@ export default function PostWorkoutAnalysis() {
       if (logsError) throw logsError;
 
       if (completedLogs && completedLogs.length > 0) {
-        const type = await decrypt(completedLogs[0].encrypted_workout_type as any);
-        setWorkoutType(type);
+        try {
+          const type = await decrypt(completedLogs[0].encrypted_workout_type as any);
+          setWorkoutType(type);
+        } catch (decryptError) {
+          console.error("Failed to decrypt workout type:", decryptError);
+        }
       }
 
       // Group predictions by exercise - showing only current values
       const exerciseMap = new Map<string, number[]>();
-      decryptedPredictions.forEach((pred) => {
+      validPredictions.forEach((pred) => {
         const existing = exerciseMap.get(pred.exercise_name) || [];
         exerciseMap.set(pred.exercise_name, [...existing, pred.predicted_1rm]);
       });
@@ -104,7 +115,8 @@ export default function PostWorkoutAnalysis() {
 
       setAnalysis(analysisResults);
     } catch (error) {
-      toast.error("Failed to load workout analysis");
+      console.error("Error fetching analysis:", error);
+      toast.error("Failed to load workout analysis. Your data may be encrypted with a different key.");
     } finally {
       setLoading(false);
     }
