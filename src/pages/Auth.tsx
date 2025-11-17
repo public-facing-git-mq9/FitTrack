@@ -36,19 +36,21 @@ const Auth = () => {
 
   const performFraudCheck = async (email: string, failedLoginDetected: boolean = false) => {
     const userAgent = navigator.userAgent;
-    
+
     // Check for rapid session creation client-side (GDPR compliant)
     const rapidSessionDetected = checkRapidSessionCreation(deviceId);
-    
+
     // Collect comprehensive telemetry
     const browserInfo = getBrowserInfo();
     const deviceInfo = getDeviceInfo();
-    
+
     try {
-      const { data: { session } } = await supabase.auth.getSession();
-      const { data, error } = await supabase.functions.invoke('fraud-detection', {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      const { data, error } = await supabase.functions.invoke("fraud-detection", {
         headers: {
-          Authorization: `Bearer ${session?.access_token}`
+          Authorization: `Bearer ${session?.access_token}`,
         },
         body: {
           sessionToken,
@@ -59,8 +61,8 @@ const Auth = () => {
           failedLoginDetected,
           telemetry: {
             browser: browserInfo,
-            device: deviceInfo
-          }
+            device: deviceInfo,
+          },
         },
       });
 
@@ -100,23 +102,23 @@ const Auth = () => {
       if (error) {
         // Track failed login attempt
         const failedLoginFraud = trackFailedLogin(sessionToken);
-        
+
         // Report fraud if threshold reached
         if (failedLoginFraud) {
           await performFraudCheck(data.email, true);
         }
-        
+
         throw error;
       }
-      
+
       if (!authData.user) throw new Error("No user data returned");
 
       // Fetch user's encryption salt from their batches
       const { data: batchData, error: batchError } = await supabase
-        .from('workout_batches')
-        .select('encryption_salt')
-        .eq('user_id', authData.user.id)
-        .not('encryption_salt', 'is', null)
+        .from("workout_batches")
+        .select("encryption_salt")
+        .eq("user_id", authData.user.id)
+        .not("encryption_salt", "is", null)
         .maybeSingle();
 
       if (batchError) {
@@ -132,7 +134,7 @@ const Auth = () => {
       console.log("🔑 Deriving encryption key from password...");
       const encryptionKey = await deriveKeyFromPassword(data.password, batchData.encryption_salt);
       console.log("🔑 Key derived successfully, setting in context...");
-      
+
       // Store key in memory (React context)
       setEncryptionKey(encryptionKey, batchData.encryption_salt);
       console.log("✅ Encryption key stored in context");
@@ -173,7 +175,7 @@ const Auth = () => {
       console.log("🔐 Generated encryption salt for new user");
 
       const redirectUrl = `${window.location.origin}/`;
-      
+
       // Create account with Supabase Auth
       const { data: authData, error } = await supabase.auth.signUp({
         email: data.email,
@@ -187,13 +189,11 @@ const Auth = () => {
       if (!authData.user) throw new Error("No user data returned");
 
       // Create first workout batch with encryption salt
-      const { error: batchError } = await supabase
-        .from('workout_batches')
-        .insert({
-          user_id: authData.user.id,
-          encryption_salt: encryptionSalt,
-          is_current: true
-        });
+      const { error: batchError } = await supabase.from("workout_batches").insert({
+        user_id: authData.user.id,
+        encryption_salt: encryptionSalt,
+        is_current: true,
+      });
 
       if (batchError) {
         console.error("Error creating batch with salt:", batchError);
@@ -203,7 +203,7 @@ const Auth = () => {
       // Derive encryption key from password + salt
       console.log("🔑 Deriving encryption key from password...");
       const encryptionKey = await deriveKeyFromPassword(data.password, encryptionSalt);
-      
+
       // Store key in memory (React context)
       setEncryptionKey(encryptionKey, encryptionSalt);
 
@@ -240,18 +240,19 @@ const Auth = () => {
         <CardContent>
           <Alert className="mb-4 border-yellow-600/50 bg-yellow-600/10">
             <ShieldAlert className="h-4 w-4 text-yellow-600" />
-            <AlertTitle className="text-yellow-600">Zero-Knowledge Encryption Enabled</AlertTitle>
+            <AlertTitle className="text-yellow-600">Permanant Password Entry</AlertTitle>
             <AlertDescription className="text-sm text-yellow-600/90">
-              Your workout data is encrypted with your password. <strong>If you forget your password, your data cannot be recovered.</strong> There is no password reset option. Please store your password safely.
+              Your password cannot change <strong>If you forget your password, your data cannot be recovered.</strong>{" "}
+              There is no password reset option. Please store your password safely.
             </AlertDescription>
           </Alert>
-          
+
           <Tabs defaultValue="signin" className="w-full">
             <TabsList className="grid w-full grid-cols-2">
               <TabsTrigger value="signin">Sign In</TabsTrigger>
               <TabsTrigger value="signup">Sign Up</TabsTrigger>
             </TabsList>
-            
+
             <TabsContent value="signin">
               <Form {...form}>
                 <form onSubmit={form.handleSubmit(onSignIn)} className="space-y-4">
@@ -262,18 +263,13 @@ const Auth = () => {
                       <FormItem>
                         <FormLabel>Email</FormLabel>
                         <FormControl>
-                          <Input
-                            type="email"
-                            placeholder="your@email.com"
-                            autoComplete="email"
-                            {...field}
-                          />
+                          <Input type="email" placeholder="your@email.com" autoComplete="email" {...field} />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
                     )}
                   />
-                  
+
                   <FormField
                     control={form.control}
                     name="password"
@@ -281,12 +277,7 @@ const Auth = () => {
                       <FormItem>
                         <FormLabel>Password</FormLabel>
                         <FormControl>
-                          <Input
-                            type="password"
-                            placeholder="••••••••"
-                            autoComplete="current-password"
-                            {...field}
-                          />
+                          <Input type="password" placeholder="••••••••" autoComplete="current-password" {...field} />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
@@ -294,9 +285,9 @@ const Auth = () => {
                   />
 
                   <CookiePolicy>
-                    <Button 
-                      type="submit" 
-                      className="w-full font-mono bg-primary/90 md:bg-primary md:hover:bg-primary/90" 
+                    <Button
+                      type="submit"
+                      className="w-full font-mono bg-primary/90 md:bg-primary md:hover:bg-primary/90"
                       disabled={isLoading}
                     >
                       {isLoading ? (
@@ -312,7 +303,7 @@ const Auth = () => {
                 </form>
               </Form>
             </TabsContent>
-            
+
             <TabsContent value="signup">
               <Form {...form}>
                 <form onSubmit={form.handleSubmit(onSignUp)} className="space-y-4">
@@ -323,18 +314,13 @@ const Auth = () => {
                       <FormItem>
                         <FormLabel>Email</FormLabel>
                         <FormControl>
-                          <Input
-                            type="email"
-                            placeholder="your@email.com"
-                            autoComplete="email"
-                            {...field}
-                          />
+                          <Input type="email" placeholder="your@email.com" autoComplete="email" {...field} />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
                     )}
                   />
-                  
+
                   <FormField
                     control={form.control}
                     name="password"
@@ -342,12 +328,7 @@ const Auth = () => {
                       <FormItem>
                         <FormLabel>Password</FormLabel>
                         <FormControl>
-                          <Input
-                            type="password"
-                            placeholder="••••••••"
-                            autoComplete="new-password"
-                            {...field}
-                          />
+                          <Input type="password" placeholder="••••••••" autoComplete="new-password" {...field} />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
@@ -355,9 +336,9 @@ const Auth = () => {
                   />
 
                   <CookiePolicy>
-                    <Button 
-                      type="submit" 
-                      className="w-full font-mono bg-primary/90 md:bg-primary md:hover:bg-primary/90" 
+                    <Button
+                      type="submit"
+                      className="w-full font-mono bg-primary/90 md:bg-primary md:hover:bg-primary/90"
                       disabled={isLoading}
                     >
                       {isLoading ? (
