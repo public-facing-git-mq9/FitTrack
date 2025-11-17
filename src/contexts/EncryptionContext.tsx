@@ -23,18 +23,27 @@ export function EncryptionProvider({ children }: { children: ReactNode }) {
   const [userSalt, setUserSalt] = useState<string | null>(null);
 
   const setEncryptionKey = useCallback((key: CryptoKey, salt: string) => {
+    console.log('🔑 Setting encryption key in context...');
     setEncryptionKeyState(key);
     setUserSalt(salt);
-    console.log('✅ Encryption key derived and ready');
+    console.log('✅ Encryption key set successfully - isReady:', key !== null && salt !== null);
   }, []);
 
   const clearEncryptionKey = useCallback(() => {
+    console.log('🧹 Clearing encryption key from context...');
     setEncryptionKeyState(null);
     setUserSalt(null);
     console.log('🔒 Encryption key cleared from memory');
   }, []);
 
   const isEncryptionReady = encryptionKey !== null && userSalt !== null;
+  
+  // Debug logging when state changes
+  console.log('🔍 EncryptionContext state:', { 
+    hasKey: encryptionKey !== null, 
+    hasSalt: userSalt !== null, 
+    isReady: isEncryptionReady 
+  });
 
   return (
     <EncryptionContext.Provider

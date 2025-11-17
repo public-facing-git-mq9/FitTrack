@@ -131,9 +131,11 @@ const Auth = () => {
       // Derive encryption key from password + salt
       console.log("🔑 Deriving encryption key from password...");
       const encryptionKey = await deriveKeyFromPassword(data.password, batchData.encryption_salt);
+      console.log("🔑 Key derived successfully, setting in context...");
       
       // Store key in memory (React context)
       setEncryptionKey(encryptionKey, batchData.encryption_salt);
+      console.log("✅ Encryption key stored in context");
 
       // Clear session tracker on successful login (GDPR compliant)
       clearSessionTracker();

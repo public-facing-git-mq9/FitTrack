@@ -169,6 +169,11 @@ export default function WorkoutLog() {
   };
 
   const onSubmit = async (data: WorkoutLogFormData) => {
+    console.log('📝 Form submitted - checking encryption state...');
+    console.log('Encryption ready:', isEncryptionReady);
+    console.log('Current batch ID:', currentBatchId);
+    console.log('Workout type:', workoutType);
+    
     if (!currentBatchId || !workoutType) {
       toast({
         title: "Error",
@@ -179,9 +184,10 @@ export default function WorkoutLog() {
     }
 
     if (!isEncryptionReady) {
+      console.error('❌ Encryption not ready when trying to submit!');
       toast({
         title: "Error",
-        description: "Encryption not ready. Please try again in a moment.",
+        description: "Encryption not ready. Please sign out and back in.",
         variant: "destructive",
       });
       return;
