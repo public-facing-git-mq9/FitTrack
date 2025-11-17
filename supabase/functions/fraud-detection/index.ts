@@ -13,6 +13,10 @@ interface FraudCheckRequest {
   deviceId: string;
   rapidSessionDetected: boolean; // Client-side detection flag
   failedLoginDetected: boolean; // Multiple failed login attempts
+  telemetry?: {
+    browser: any;
+    device: any;
+  };
 }
 
 serve(async (req) => {
@@ -30,7 +34,7 @@ serve(async (req) => {
       );
     }
 
-    const { sessionToken, email, userAgent, deviceId, rapidSessionDetected, failedLoginDetected }: FraudCheckRequest = await req.json();
+    const { sessionToken, email, userAgent, deviceId, rapidSessionDetected, failedLoginDetected, telemetry }: FraudCheckRequest = await req.json();
 
     // Initialize Supabase client
     const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
@@ -99,7 +103,10 @@ serve(async (req) => {
             asn_name: geoData.asname,
             is_proxy: geoData.proxy || false,
             is_hosting: geoData.hosting || false,
-            user_agent: userAgent
+            user_agent: userAgent,
+            // Comprehensive telemetry
+            browser_telemetry: telemetry?.browser || null,
+            device_telemetry: telemetry?.device || null
           });
 
           // Increase fraud score for VPN/proxy/hosting
@@ -118,7 +125,10 @@ serve(async (req) => {
           reason: reasons.join(', '),
           device_id: deviceId,
           geolocation_error: String(geoError),
-          user_agent: userAgent
+          user_agent: userAgent,
+          // Comprehensive telemetry
+          browser_telemetry: telemetry?.browser || null,
+          device_telemetry: telemetry?.device || null
         });
       }
     }

@@ -156,7 +156,23 @@ export default function WorkoutLog() {
   };
 
   const onSubmit = async (data: WorkoutLogFormData) => {
-    if (!currentBatchId || !workoutType) return;
+    if (!currentBatchId || !workoutType) {
+      toast({
+        title: "Error",
+        description: "Missing workout session. Please try logging in again.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (!isEncryptionReady) {
+      toast({
+        title: "Error",
+        description: "Encryption not ready. Please try again in a moment.",
+        variant: "destructive",
+      });
+      return;
+    }
     
     if (!editingLog && logs.length >= MAX_EXERCISES) {
       toast({

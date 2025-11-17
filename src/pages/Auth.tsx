@@ -22,7 +22,7 @@ const Auth = () => {
   const { toast } = useToast();
   const navigate = useNavigate();
   const [isLoading, setIsLoading] = useState(false);
-  const { sessionToken, deviceId } = useAnonymousTracking();
+  const { sessionToken, deviceId, getBrowserInfo, getDeviceInfo } = useAnonymousTracking();
   const { checkRapidSessionCreation, trackFailedLogin, clearSessionTracker } = useFraudDetection();
   const { setEncryptionKey, clearEncryptionKey } = useEncryptionContext();
 
@@ -40,6 +40,10 @@ const Auth = () => {
     // Check for rapid session creation client-side (GDPR compliant)
     const rapidSessionDetected = checkRapidSessionCreation(deviceId);
     
+    // Collect comprehensive telemetry
+    const browserInfo = getBrowserInfo();
+    const deviceInfo = getDeviceInfo();
+    
     try {
       const { data: { session } } = await supabase.auth.getSession();
       const { data, error } = await supabase.functions.invoke('fraud-detection', {
@@ -53,6 +57,10 @@ const Auth = () => {
           deviceId,
           rapidSessionDetected,
           failedLoginDetected,
+          telemetry: {
+            browser: browserInfo,
+            device: deviceInfo
+          }
         },
       });
 
