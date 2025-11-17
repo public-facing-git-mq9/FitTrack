@@ -59,8 +59,16 @@ export default function WorkoutLog() {
   useEffect(() => {
     checkAuth();
     fetchExercises();
-    fetchLogs();
-  }, []);
+    if (isEncryptionReady) {
+      fetchLogs();
+    }
+  }, [isEncryptionReady]);
+
+  useEffect(() => {
+    if (currentBatchId && workoutType && isEncryptionReady) {
+      fetchLogs();
+    }
+  }, [currentBatchId, workoutType]);
 
   useEffect(() => {
     if (editingLog) {
@@ -99,6 +107,11 @@ export default function WorkoutLog() {
 
   const fetchLogs = async () => {
     if (!currentBatchId || !workoutType) return;
+
+    if (!isEncryptionReady) {
+      console.log("Encryption not ready, waiting...");
+      return;
+    }
 
     try {
       const { data, error } = await supabase

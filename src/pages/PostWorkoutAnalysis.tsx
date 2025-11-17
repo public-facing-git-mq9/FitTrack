@@ -32,12 +32,18 @@ export default function PostWorkoutAnalysis() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (currentBatchId) {
+    if (currentBatchId && isEncryptionReady) {
       fetchAnalysis();
     }
-  }, [currentBatchId]);
+  }, [currentBatchId, isEncryptionReady]);
 
   const fetchAnalysis = async () => {
+    if (!isEncryptionReady) {
+      toast.error("Encryption not ready. Please wait a moment.");
+      setLoading(false);
+      return;
+    }
+
     try {
       if (!currentBatchId) return;
 

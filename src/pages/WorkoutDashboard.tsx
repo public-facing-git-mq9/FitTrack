@@ -32,8 +32,10 @@ export default function WorkoutDashboard() {
   }, []);
 
   useEffect(() => {
-    fetchPredictions();
-  }, []);
+    if (isEncryptionReady) {
+      fetchPredictions();
+    }
+  }, [isEncryptionReady]);
 
   const checkAuth = async () => {
     const {
@@ -45,6 +47,16 @@ export default function WorkoutDashboard() {
   };
 
   const fetchPredictions = async () => {
+    if (!isEncryptionReady) {
+      toast({
+        title: "Encryption not ready",
+        description: "Please wait while we set up encryption...",
+        variant: "destructive",
+      });
+      setLoading(false);
+      return;
+    }
+
     try {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return;
