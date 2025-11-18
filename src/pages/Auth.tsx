@@ -188,25 +188,53 @@ const Auth = () => {
       if (error) throw error;
       if (!authData.user) throw new Error("No user data returned");
 
+      console.log("✅ User account created, user ID:", authData.user.id);
+
+      // Wait a moment for auth to fully propagate
+      await new Promise(resolve => setTimeout(resolve, 500));
+
+      // Verify user is authenticated
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) {
+        throw new Error("Authentication session not established. Please try signing in.");
+      }
+
+      console.log("✅ Session confirmed, creating batch...");
+
       // Create first workout batch with encryption salt
-      const { error: batchError } = await supabase.from("workout_batches").insert({
-        user_id: authData.user.id,
-        encryption_salt: encryptionSalt,
-        is_current: true,
-      });
+      const { data: batchData, error: batchError } = await supabase
+        .from("workout_batches")
+        .insert({
+          user_id: authData.user.id,
+          encryption_salt: encryptionSalt,
+          is_current: true,
+        })
+        .select()
+        .single();
 
       if (batchError) {
-        console.error("Error creating batch with salt:", batchError);
-        throw new Error("Could not initialize encryption");
+        console.error("❌ Error creating batch with salt:", batchError);
+        throw new Error(`Failed to initialize encryption: ${batchError.message}`);
       }
+
+      if (!batchData) {
+        throw new Error("Batch was not created successfully");
+      }
+
+      console.log("✅ Batch created successfully, ID:", batchData.id);
 
       // Derive encryption key from password + salt
       console.log("🔑 Deriving encryption key from password...");
       const encryptionKey = await deriveKeyFromPassword(data.password, encryptionSalt);
+      console.log("✅ Encryption key derived successfully");
 
       // Store key in memory (React context)
       setEncryptionKey(encryptionKey, encryptionSalt);
+      console.log("✅ Encryption key stored in context");
 
+      // Verify encryption is ready before proceeding
+      await new Promise(resolve => setTimeout(resolve, 100));
+      
       // Clear session tracker on successful signup (GDPR compliant)
       clearSessionTracker();
 
@@ -217,10 +245,17 @@ const Auth = () => {
 
       navigate("/");
     } catch (error: any) {
+      console.error("❌ Signup error:", error);
       clearEncryptionKey();
+      
+      // If user was created but batch failed, inform them to sign in
+      const errorMessage = error.message?.includes("encryption") 
+        ? "Account created but encryption setup failed. Please try signing in."
+        : error.message || "Could not create account.";
+      
       toast({
         title: "Sign up failed",
-        description: error.message || "Could not create account.",
+        description: errorMessage,
         variant: "destructive",
       });
     } finally {
