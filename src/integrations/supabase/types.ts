@@ -301,16 +301,22 @@ export type Database = {
           category: string
           id: string
           name: string
+          pseudonym: string | null
+          user_id: string | null
         }
         Insert: {
           category: string
           id?: string
           name: string
+          pseudonym?: string | null
+          user_id?: string | null
         }
         Update: {
           category?: string
           id?: string
           name?: string
+          pseudonym?: string | null
+          user_id?: string | null
         }
         Relationships: []
       }
