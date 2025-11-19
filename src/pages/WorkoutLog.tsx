@@ -250,10 +250,14 @@ export default function WorkoutLog() {
 
         // Add exercise to user's exercise list
         if (!exercises.includes(data.exerciseName) && workoutType) {
-          await supabase.from("workout_exercises").insert({
-            name: data.exerciseName,
-            category: workoutType,
-          });
+          const { data: { user } } = await supabase.auth.getUser();
+          if (user) {
+            await supabase.from("workout_exercises").insert({
+              name: data.exerciseName,
+              category: workoutType,
+              user_id: user.id,
+            });
+          }
         }
 
         toast({
