@@ -46,16 +46,18 @@ serve(async (req) => {
     const { data: { user }, error: authError } = await supabase.auth.getUser(token);
     
     if (authError || !user) {
+      console.error('Authentication failed:', authError);
       return new Response(
-        JSON.stringify({ error: 'Invalid authentication token' }),
+        JSON.stringify({ error: 'Authentication failed' }),
         { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 401 }
       );
     }
 
     // Verify the user's email matches the request
     if (user.email !== email) {
+      console.error('Email mismatch for user:', user.id);
       return new Response(
-        JSON.stringify({ error: 'Email mismatch - can only track your own authentication attempts' }),
+        JSON.stringify({ error: 'Access denied' }),
         { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 403 }
       );
     }
@@ -172,9 +174,10 @@ serve(async (req) => {
       }
     );
   } catch (error) {
+    console.error('Fraud detection error:', error);
     return new Response(
       JSON.stringify({ 
-        error: error instanceof Error ? error.message : 'Unknown error',
+        error: 'Request failed',
         success: false,
       }),
       {
