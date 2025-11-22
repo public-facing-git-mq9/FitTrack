@@ -116,27 +116,65 @@ const Auth = () => {
       // Fetch user's encryption salt from their batches
       const { data: batchData, error: batchError } = await supabase
         .from("workout_batches")
-        .select("encryption_salt")
+        .select("encryption_salt, id, is_current")
         .eq("user_id", authData.user.id)
         .not("encryption_salt", "is", null)
         .maybeSingle();
 
-      if (batchError) {
+      if (batchError && batchError.code !== 'PGRST116') {
         console.error("Error fetching encryption salt:", batchError);
         throw new Error("Could not retrieve encryption data");
       }
 
+      let encryptionSalt: string;
+      
+      // If no batch exists with salt, get deterministic salt and create batch
       if (!batchData?.encryption_salt) {
-        throw new Error("No encryption salt found. Please contact support.");
+        console.log("⚠️ No existing batch found, getting deterministic salt...");
+        
+        // Get or create deterministic salt for this user
+        const { data: saltData, error: saltError } = await supabase
+          .rpc('get_or_create_user_salt', { p_user_id: authData.user.id });
+
+        if (saltError) {
+          console.error("Error getting user salt:", saltError);
+          throw new Error("Could not retrieve encryption data");
+        }
+
+        if (!saltData) {
+          throw new Error("Failed to generate encryption salt");
+        }
+
+        encryptionSalt = saltData;
+        console.log("✅ Got deterministic salt, creating initial batch...");
+
+        // Create initial batch with the deterministic salt
+        const { error: createBatchError } = await supabase
+          .from("workout_batches")
+          .insert({
+            user_id: authData.user.id,
+            encryption_salt: encryptionSalt,
+            is_current: true,
+          });
+
+        if (createBatchError) {
+          console.error("Error creating batch:", createBatchError);
+          throw new Error("Failed to initialize encryption");
+        }
+
+        console.log("✅ Initial batch created successfully");
+      } else {
+        encryptionSalt = batchData.encryption_salt;
+        console.log("✅ Found existing encryption salt from batch");
       }
 
       // Derive encryption key from password + salt
       console.log("🔑 Deriving encryption key from password...");
-      const encryptionKey = await deriveKeyFromPassword(data.password, batchData.encryption_salt);
+      const encryptionKey = await deriveKeyFromPassword(data.password, encryptionSalt);
       console.log("🔑 Key derived successfully, setting in context...");
 
       // Store key in memory (React context)
-      setEncryptionKey(encryptionKey, batchData.encryption_salt);
+      setEncryptionKey(encryptionKey, encryptionSalt);
       console.log("✅ Encryption key stored in context");
 
       // Clear session tracker on successful login (GDPR compliant)
