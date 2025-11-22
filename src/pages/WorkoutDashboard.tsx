@@ -48,12 +48,16 @@ export default function WorkoutDashboard() {
 
   const fetchPredictions = async () => {
     if (!isEncryptionReady) {
+      console.error("❌ Encryption not ready - redirecting to auth");
       toast({
-        title: "Encryption not ready",
-        description: "Please wait while we set up encryption...",
+        title: "Session expired",
+        description: "Please sign in again to access your encrypted data.",
         variant: "destructive",
       });
       setLoading(false);
+      // Clear session and redirect to auth
+      await supabase.auth.signOut();
+      navigate("/auth");
       return;
     }
 
