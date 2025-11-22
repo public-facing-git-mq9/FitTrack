@@ -113,6 +113,8 @@ const Auth = () => {
 
       if (!authData.user) throw new Error("No user data returned");
 
+      console.log("🔐 Starting encryption setup for user:", authData.user.id);
+
       // Fetch user's encryption salt from their batches
       const { data: batchData, error: batchError } = await supabase
         .from("workout_batches")
@@ -121,9 +123,11 @@ const Auth = () => {
         .not("encryption_salt", "is", null)
         .maybeSingle();
 
+      console.log("📦 Batch query result:", { batchData, batchError });
+
       if (batchError && batchError.code !== 'PGRST116') {
-        console.error("Error fetching encryption salt:", batchError);
-        throw new Error("Could not retrieve encryption data");
+        console.error("❌ Error fetching encryption salt:", batchError);
+        throw new Error(`Database error: ${batchError.message}`);
       }
 
       let encryptionSalt: string;
@@ -132,50 +136,64 @@ const Auth = () => {
       if (!batchData?.encryption_salt) {
         console.log("⚠️ No existing batch found, getting deterministic salt...");
         
-        // Get or create deterministic salt for this user
-        const { data: saltData, error: saltError } = await supabase
-          .rpc('get_or_create_user_salt', { p_user_id: authData.user.id });
+        try {
+          // Get or create deterministic salt for this user
+          const { data: saltData, error: saltError } = await supabase
+            .rpc('get_or_create_user_salt', { p_user_id: authData.user.id });
 
-        if (saltError) {
-          console.error("Error getting user salt:", saltError);
-          throw new Error("Could not retrieve encryption data");
+          console.log("🔑 RPC result:", { saltData, saltError });
+
+          if (saltError) {
+            console.error("❌ Error calling get_or_create_user_salt:", saltError);
+            throw new Error(`RPC error: ${saltError.message}`);
+          }
+
+          if (!saltData) {
+            console.error("❌ RPC returned null salt");
+            throw new Error("Failed to generate encryption salt - RPC returned null");
+          }
+
+          encryptionSalt = saltData;
+          console.log("✅ Got deterministic salt (length:", encryptionSalt.length, ")");
+
+          // Create initial batch with the deterministic salt
+          const { error: createBatchError } = await supabase
+            .from("workout_batches")
+            .insert({
+              user_id: authData.user.id,
+              encryption_salt: encryptionSalt,
+              is_current: true,
+            });
+
+          if (createBatchError) {
+            console.error("❌ Error creating batch:", createBatchError);
+            throw new Error(`Failed to create batch: ${createBatchError.message}`);
+          }
+
+          console.log("✅ Initial batch created successfully");
+        } catch (rpcError: any) {
+          console.error("❌ Exception during salt generation:", rpcError);
+          throw new Error(`Encryption setup failed: ${rpcError.message}`);
         }
-
-        if (!saltData) {
-          throw new Error("Failed to generate encryption salt");
-        }
-
-        encryptionSalt = saltData;
-        console.log("✅ Got deterministic salt, creating initial batch...");
-
-        // Create initial batch with the deterministic salt
-        const { error: createBatchError } = await supabase
-          .from("workout_batches")
-          .insert({
-            user_id: authData.user.id,
-            encryption_salt: encryptionSalt,
-            is_current: true,
-          });
-
-        if (createBatchError) {
-          console.error("Error creating batch:", createBatchError);
-          throw new Error("Failed to initialize encryption");
-        }
-
-        console.log("✅ Initial batch created successfully");
       } else {
         encryptionSalt = batchData.encryption_salt;
-        console.log("✅ Found existing encryption salt from batch");
+        console.log("✅ Found existing encryption salt from batch (length:", encryptionSalt.length, ")");
       }
 
       // Derive encryption key from password + salt
-      console.log("🔑 Deriving encryption key from password...");
-      const encryptionKey = await deriveKeyFromPassword(data.password, encryptionSalt);
-      console.log("🔑 Key derived successfully, setting in context...");
+      console.log("🔑 Starting key derivation...");
+      try {
+        const encryptionKey = await deriveKeyFromPassword(data.password, encryptionSalt);
+        console.log("✅ Key derived successfully, type:", typeof encryptionKey);
 
-      // Store key in memory (React context)
-      setEncryptionKey(encryptionKey, encryptionSalt);
-      console.log("✅ Encryption key stored in context");
+        // Store key in memory (React context)
+        console.log("💾 Setting encryption key in context...");
+        setEncryptionKey(encryptionKey, encryptionSalt);
+        console.log("✅ Encryption key stored in context successfully");
+      } catch (keyError: any) {
+        console.error("❌ Key derivation failed:", keyError);
+        throw new Error(`Failed to derive encryption key: ${keyError.message}`);
+      }
 
       // Clear session tracker on successful login (GDPR compliant)
       clearSessionTracker();
