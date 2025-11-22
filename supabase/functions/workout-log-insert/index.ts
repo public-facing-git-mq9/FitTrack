@@ -35,7 +35,11 @@ Deno.serve(async (req) => {
     // Get the authorization header from the request
     const authHeader = req.headers.get('Authorization');
     if (!authHeader) {
-      throw new Error('No authorization header');
+      console.error('Missing authorization header');
+      return new Response(
+        JSON.stringify({ error: 'Authentication required' }),
+        { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 401 }
+      );
     }
 
     // Verify the user's JWT token
@@ -43,10 +47,46 @@ Deno.serve(async (req) => {
     const { data: { user }, error: userError } = await supabaseClient.auth.getUser(token);
     
     if (userError || !user) {
-      throw new Error('Unauthorized');
+      console.error('Authentication failed:', userError);
+      return new Response(
+        JSON.stringify({ error: 'Authentication failed' }),
+        { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 401 }
+      );
     }
 
     const body: WorkoutLogInsertRequest = await req.json();
+    
+    // Validate encrypted data structure and size
+    const MAX_FIELD_SIZE = 10240; // 10KB per field
+    const encryptedFields = [
+      body.encrypted_workout_type,
+      body.encrypted_exercise_name,
+      body.encrypted_sets,
+      body.encrypted_reps,
+      body.encrypted_weight,
+      body.encrypted_rpe
+    ];
+
+    for (const field of encryptedFields) {
+      // Validate structure
+      if (!field || typeof field !== 'object' || !field.ciphertext || !field.iv) {
+        console.error('Invalid encrypted data structure');
+        return new Response(
+          JSON.stringify({ error: 'Invalid data format' }),
+          { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 400 }
+        );
+      }
+
+      // Validate size
+      const fieldSize = JSON.stringify(field).length;
+      if (fieldSize > MAX_FIELD_SIZE) {
+        console.error('Encrypted field exceeds size limit:', fieldSize);
+        return new Response(
+          JSON.stringify({ error: 'Data too large' }),
+          { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 400 }
+        );
+      }
+    }
     
     console.log('Inserting workout log for batch:', body.batch_id);
 
@@ -67,7 +107,10 @@ Deno.serve(async (req) => {
 
     if (insertError) {
       console.error('Error inserting workout log:', insertError);
-      throw insertError;
+      return new Response(
+        JSON.stringify({ error: 'Insert failed' }),
+        { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 500 }
+      );
     }
 
     console.log('Workout log inserted successfully:', data.id);
@@ -81,9 +124,8 @@ Deno.serve(async (req) => {
     );
   } catch (error) {
     console.error('Error in workout-log-insert:', error);
-    const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
     return new Response(
-      JSON.stringify({ error: errorMessage }),
+      JSON.stringify({ error: 'Request failed' }),
       { 
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         status: 400,

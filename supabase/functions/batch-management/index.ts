@@ -121,7 +121,11 @@ serve(async (req) => {
     // Get the authorization header
     const authHeader = req.headers.get('Authorization');
     if (!authHeader) {
-      throw new Error('No authorization header');
+      console.error('Missing authorization header');
+      return new Response(
+        JSON.stringify({ error: 'Authentication required' }),
+        { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
     }
 
     // Verify the user
@@ -130,7 +134,11 @@ serve(async (req) => {
     );
 
     if (authError || !user) {
-      throw new Error('Unauthorized');
+      console.error('Authentication failed:', authError);
+      return new Response(
+        JSON.stringify({ error: 'Authentication failed' }),
+        { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
     }
 
     const { action, batchId, encryptedValidator, masterKey } = await req.json();
@@ -138,7 +146,8 @@ serve(async (req) => {
     if (action === 'getCurrentBatch') {
       // Decrypt validator server-side to verify user ownership
       if (!encryptedValidator || !masterKey) {
-        return new Response(JSON.stringify({ error: 'Missing encryption parameters' }), {
+        console.error('Missing encryption parameters');
+        return new Response(JSON.stringify({ error: 'Invalid request' }), {
           status: 400,
           headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         });
@@ -147,8 +156,8 @@ serve(async (req) => {
       const decryptedUserId = await serverDecrypt(encryptedValidator, masterKey, user.id);
       
       if (decryptedUserId !== user.id) {
-        console.error('User ID mismatch:', { decryptedUserId, expectedUserId: user.id });
-        return new Response(JSON.stringify({ error: 'Invalid validator' }), {
+        console.error('User ID mismatch for user:', user.id);
+        return new Response(JSON.stringify({ error: 'Access denied' }), {
           status: 403,
           headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         });
@@ -164,7 +173,7 @@ serve(async (req) => {
 
       if (error && error.code !== 'PGRST116') {
         console.error('Batch fetch error:', error);
-        return new Response(JSON.stringify({ error: error.message }), {
+        return new Response(JSON.stringify({ error: 'Request failed' }), {
           status: 400,
           headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         });
@@ -186,7 +195,13 @@ serve(async (req) => {
         `)
         .eq('batch_id', batchId);
 
-      if (error) throw error;
+      if (error) {
+        console.error('Session fetch error:', error);
+        return new Response(
+          JSON.stringify({ error: 'Request failed' }),
+          { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
 
       return new Response(
         JSON.stringify({ sessions }),
@@ -207,7 +222,13 @@ serve(async (req) => {
         `)
         .eq('workout_sessions.batch_id', batchId);
 
-      if (error) throw error;
+      if (error) {
+        console.error('Prediction fetch error:', error);
+        return new Response(
+          JSON.stringify({ error: 'Request failed' }),
+          { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
 
       return new Response(
         JSON.stringify({ predictions }),
@@ -215,12 +236,16 @@ serve(async (req) => {
       );
     }
 
-    throw new Error('Invalid action');
+    console.error('Invalid action requested:', action);
+    return new Response(
+      JSON.stringify({ error: 'Invalid request' }),
+      { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+    );
 
   } catch (error) {
-    console.error('Error:', error);
+    console.error('Batch management error:', error);
     return new Response(
-      JSON.stringify({ error: (error as Error).message }),
+      JSON.stringify({ error: 'Request failed' }),
       { 
         status: 400,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' }
